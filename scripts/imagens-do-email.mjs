@@ -1,7 +1,14 @@
 /**
- * O logótipo do email do código (o Renato, 28 nov 2026: «tens de meter o logo do Nuno's Lab» e, depois do
- * rectângulo preto, «ficava melhor o logo em preto»): a palavra oficial (marca/originais, a nominativa
- * branca) pintada a preto da marca, sobre o creme do email.
+ * O logótipo do email do código (o Renato, 28 nov 2026): a palavra oficial (marca/originais, a nominativa),
+ * com letras quase brancas num rectângulo PRETO puro de cantos redondos. O email mostra-a com
+ * `mix-blend-mode: difference`: o preto puro desaparece (a diferença com o fundo é o próprio fundo), e as
+ * letras ficam o contrário do fundo:
+ * - pretas no creme do email claro: as letras são #FEFBF6, e o creme (#F4F1EC) menos elas dá #0A0A0A, o preto da
+ *   marca;
+ * - quase brancas quando o Gmail do iPhone, no modo escuro, escurece o fundo (o Renato: «o logo devia ser com as
+ *   letras brancas e não com esse fundo branco sujo»).
+ * Onde não há `mix-blend-mode` (o Outlook do Windows, o Gmail com contas que não são da Google), fica o
+ * logótipo branco num cartão preto: nunca invisível.
  *
  * Escreve:
  * - a imagem em apps/cliente/public/email/nunos-lab.png. Vai com o site, e o email chama-a pela morada;
@@ -9,13 +16,7 @@
  *   Gmail, que guarda as imagens pela morada, não mostra a antiga.
  *
  * Primeiro ia DENTRO do email (anexo inline, cid:). O Email Sending da Cloudflare (em beta) mandou a parte da
- * imagem vazia na produção, com o conteúdo em bytes e em base64 (28 nov 2026). O «wrangler dev» guardava-a
- * inteira.
- *
- * O creme vai pintado na imagem, com cantos redondos e transparentes por fora: no email claro é igual ao
- * fundo e não se vê. O Gmail do iPhone, no modo escuro, troca as cores do email mas não as das imagens: uma
- * palavra preta sem fundo ficava preta sobre preto. Assim fica um cartão creme com a palavra.
- * O PNG é a cores verdadeiras (sem paleta), para o creme ser exactamente o do email.
+ * imagem vazia na produção (28 nov 2026).
  *
  * Corre-se à mão quando a marca mudar, e publica-se o site ANTES da API:
  *   node scripts/imagens-do-email.mjs
@@ -39,18 +40,21 @@ const RAIO = 14;
 const DENSIDADE = 3;
 /** A palavra a 78 % da largura da imagem. */
 const FRACCAO = 0.78;
-/** O creme do fundo do email e o preto da marca (os mesmos do email.ts). */
-const CREME = '#F4F1EC';
-const PRETO = 0x0a;
+/**
+ * O fundo: preto PURO, que a «diferença» apaga. As letras: o creme do email (#F4F1EC) mais o preto da marca
+ * (#0A0A0A), para a diferença com o creme dar exactamente o preto da marca.
+ */
+const FUNDO = '#000000';
+const LETRAS = [0xfe, 0xfb, 0xf6];
 
 const W = LARGURA * DENSIDADE;
 const H = ALTURA * DENSIDADE;
 const fundo = Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" rx="${
     RAIO * DENSIDADE
-  }" fill="${CREME}"/></svg>`,
+  }" fill="${FUNDO}"/></svg>`,
 );
-// A palavra sem as margens transparentes do ficheiro original, à largura certa, e a preto: o desenho é o
+// A palavra sem as margens transparentes do ficheiro original, à largura certa, na cor das letras: o desenho é o
 // mesmo (o alfa do original), só a cor muda.
 const recortada = await sharp(PALAVRA).trim({ threshold: 1 }).toBuffer();
 const branca = await sharp(recortada)
@@ -60,11 +64,11 @@ const branca = await sharp(recortada)
   .toBuffer({ resolveWithObject: true });
 const px = branca.data;
 for (let i = 0; i < px.length; i += 4) {
-  px[i] = PRETO;
-  px[i + 1] = PRETO;
-  px[i + 2] = PRETO;
+  px[i] = LETRAS[0];
+  px[i + 1] = LETRAS[1];
+  px[i + 2] = LETRAS[2];
 }
-const preta = await sharp(px, {
+const letras = await sharp(px, {
   raw: { width: branca.info.width, height: branca.info.height, channels: 4 },
 })
   .png()
@@ -72,7 +76,7 @@ const preta = await sharp(px, {
 const png = await sharp(fundo)
   .composite([
     {
-      input: preta,
+      input: letras,
       left: Math.round((W - branca.info.width) / 2),
       top: Math.round((H - branca.info.height) / 2),
     },
@@ -87,8 +91,9 @@ writeFileSync(
   SAIDA,
   `/**
  * O logótipo do email do código, feito por scripts/imagens-do-email.mjs a partir da marca oficial: a palavra
- * a preto sobre o creme do email, ${LARGURA} × ${ALTURA} px no email (a imagem tem ${DENSIDADE}×). A imagem está no
- * site (apps/cliente/public/email/nunos-lab.png); a versão muda com ela. Não se edita à mão: corre-se o script.
+ * em letras quase brancas num rectângulo preto puro, ${LARGURA} × ${ALTURA} px no email (a imagem tem ${DENSIDADE}×),
+ * que o email mostra com mix-blend-mode: difference. A imagem está no site
+ * (apps/cliente/public/email/nunos-lab.png); a versão muda com ela. Não se edita à mão: corre-se o script.
  */
 export const LARGURA_DO_CABECALHO = ${LARGURA};
 export const ALTURA_DO_CABECALHO = ${ALTURA};

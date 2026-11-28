@@ -51,6 +51,8 @@ test('o email do código: no assunto e no corpo, nas duas línguas, sem ligaçõ
   // O logótipo (28 nov 2026): uma só imagem, a do site da app com a versão dela, e nada mais de fora.
   const imgs = [...pt.html.matchAll(/<img\s[^>]*src="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(imgs, [LOGOTIPO_DO_EMAIL]);
+  // Letras quase brancas num preto puro: só com a «diferença» ficam pretas no creme e brancas no escuro.
+  assert.match(pt.html, /<img\s[^>]*style="[^"]*mix-blend-mode:difference;/);
   assert.match(
     LOGOTIPO_DO_EMAIL,
     /^https:\/\/renatovalente5\.github\.io\/nunos-lab\/email\/nunos-lab\.png\?v=[0-9a-f]{10}$/,

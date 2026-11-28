@@ -72,19 +72,28 @@ const LARGURA_DO_EMAIL = 464;
 const FIM_DA_PREVIA = '&#847;&zwnj;&nbsp;'.repeat(60);
 
 /**
- * O logótipo (a palavra da marca a preto, sobre o creme), no site da app: o site publica-se antes da API.
- * Ia DENTRO do email (anexo inline, cid:), mas o Email Sending da Cloudflare (em beta) mandou a parte da
- * imagem VAZIA na produção, com o conteúdo em bytes e em base64 (visto no original no Gmail, 28 nov 2026).
- * A versão muda com a imagem: o Gmail guarda as imagens pela morada.
+ * O logótipo, no site da app: o site publica-se antes da API. Ia DENTRO do email (anexo inline, cid:), mas o
+ * Email Sending da Cloudflare (em beta) mandou a parte da imagem VAZIA na produção, com o conteúdo em bytes e
+ * em base64 (visto no original no Gmail, 28 nov 2026). A versão muda com a imagem: o Gmail guarda as imagens
+ * pela morada.
+ *
+ * A imagem tem letras quase brancas num rectângulo preto puro, e mostra-se com `mix-blend-mode: difference`:
+ * o preto desaparece e as letras ficam o contrário do fundo. São pretas no creme e brancas quando o Gmail
+ * do iPhone escurece o email no modo escuro: aí troca as cores do email, mas não as das imagens, e um
+ * logótipo preto num cartão creme ficava um cartão claro no escuro (o Renato: «o logo devia ser com as
+ * letras brancas e não com esse fundo branco sujo»). Sem `mix-blend-mode` (o Outlook do Windows, o Gmail com
+ * contas que não são da Google), fica o logótipo branco no cartão preto: nunca some.
  */
 export const LOGOTIPO_DO_EMAIL = `${SITIO_DA_APP}/email/nunos-lab.png?v=${VERSAO_DO_CABECALHO}`;
+/** O texto do logótipo quando as imagens não se mostram: cinzento, que se lê com e sem a «diferença». */
+const CINZENTO_DO_ALT = '#807B73';
 
 /**
  * O email do código (o Renato, 28 nov 2026: com o logótipo). O código vai no assunto (o iPhone e o Gmail
  * mostram-no no aviso e oferecem-se para o preencher) e grande no corpo. Sem ligações. Tem uma só imagem,
- * o logótipo a preto (o Renato preferiu-o ao rectângulo preto), do site da app. É feito com tabelas e
- * estilos em cada elemento, como o Gmail e o Outlook pedem. Nada vindo de quem pediu entra no email. O
- * texto simples diz o mesmo que o HTML.
+ * o logótipo, do site da app: preto no email claro, branco no escuro do Gmail, sem fundo à volta. É feito com
+ * tabelas e estilos em cada elemento, como o Gmail e o Outlook pedem. Nada vindo de quem pediu entra no
+ * email. O texto simples diz o mesmo que o HTML.
  */
 export function emailDoCodigo(
   codigo: string,
@@ -111,7 +120,7 @@ export function emailDoCodigo(
 <tr><td align="center" style="padding:24px 20px 44px;">
 <!--[if mso]><table role="presentation" width="${L}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${L}px;">
-<tr><td align="center" style="padding:0 0 12px;"><img src="${LOGOTIPO_DO_EMAIL}" width="${LL}" height="${ALTURA_DO_CABECALHO}" alt="Nuno's Lab" style="display:block;margin:0 auto;width:${LL}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:${LETRA};font-size:22px;font-weight:700;color:${PRETO};"></td></tr>
+<tr><td align="center" style="padding:0 0 12px;"><img src="${LOGOTIPO_DO_EMAIL}" width="${LL}" height="${ALTURA_DO_CABECALHO}" alt="Nuno's Lab" style="display:block;margin:0 auto;width:${LL}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;mix-blend-mode:difference;font-family:${LETRA};font-size:22px;font-weight:700;color:${CINZENTO_DO_ALT};"></td></tr>
 <tr><td align="center" style="padding:0 8px 8px;font-family:${LETRA};font-size:26px;line-height:32px;font-weight:700;color:${PRETO};">${f.titulo}</td></tr>
 <tr><td align="center" style="padding:0 8px 28px;font-family:${LETRA};font-size:16px;line-height:24px;color:${CINZENTO};">${f.instrucao}</td></tr>
 <tr><td style="padding:0 0 20px;">
