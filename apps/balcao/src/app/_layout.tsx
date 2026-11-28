@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   Botao,
   T,
+  ZonasSegurasDaWeb,
   carregarArmazem,
   cor,
   useLangDaPagina,
@@ -114,14 +115,17 @@ export default function Raiz() {
     return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={consultas}>
-        <StatusBar style="light" />
-        <ConsultasNaLingua />
-        {COM_ACTUALIZACOES && <Actualizacoes />}
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cor.fundo } }}
-        />
-      </QueryClientProvider>
+      {/* Na web, as zonas seguras só do CSS: o Safari, ao fechar o aviso da App Store, fazia subir a barra. */}
+      <ZonasSegurasDaWeb>
+        <QueryClientProvider client={consultas}>
+          <StatusBar style="light" />
+          <ConsultasNaLingua />
+          {COM_ACTUALIZACOES && <Actualizacoes />}
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cor.fundo } }}
+          />
+        </QueryClientProvider>
+      </ZonasSegurasDaWeb>
     </SafeAreaProvider>
   );
 }

@@ -17,7 +17,15 @@ import { AvisoDoSaldo } from '../componentes/saldo';
 import { registarAoPerderSessao } from '../conta';
 import { lerConviteDaLoja } from '../convite-da-loja';
 import { CHAVES_DO_ARMAZEM, CHAVES_SECRETAS, contar } from '../dados';
-import { Botao, T, carregarArmazem, cor, useLangDaPagina, useTextosDaUi } from '@nunos-lab/ui';
+import {
+  Botao,
+  T,
+  ZonasSegurasDaWeb,
+  carregarArmazem,
+  cor,
+  useLangDaPagina,
+  useTextosDaUi,
+} from '@nunos-lab/ui';
 import { useTextos } from '../textos';
 
 // O splash nativo fica até as letras e o armazém estarem prontos: sem isto
@@ -133,15 +141,18 @@ export default function Raiz() {
   if (!pronta) return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
   return (
     <SafeAreaProvider>
-      <QueryClientProvider client={cliente}>
-        <StatusBar style="light" />
-        {COM_ACTUALIZACOES && <Actualizacoes />}
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cor.fundo } }}
-        />
-        {/* Por cima de todos os ecrãs: o saldo que mudou (um amigo foi à barbearia, o barbeiro usou-o). */}
-        <AvisoDoSaldo />
-      </QueryClientProvider>
+      {/* Na web, as zonas seguras só do CSS: o Safari, ao fechar o aviso da App Store, fazia subir a barra. */}
+      <ZonasSegurasDaWeb>
+        <QueryClientProvider client={cliente}>
+          <StatusBar style="light" />
+          {COM_ACTUALIZACOES && <Actualizacoes />}
+          <Stack
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cor.fundo } }}
+          />
+          {/* Por cima de todos os ecrãs: o saldo que mudou (um amigo foi à barbearia, o barbeiro usou-o). */}
+          <AvisoDoSaldo />
+        </QueryClientProvider>
+      </ZonasSegurasDaWeb>
     </SafeAreaProvider>
   );
 }
