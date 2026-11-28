@@ -11,13 +11,17 @@ import {
   LARGURA_DO_CABECALHO,
 } from './imagens-do-email.ts';
 
-/** Uma imagem dentro do email (o HTML chama-a por «cid:»), como o binding a pede. */
+/**
+ * Uma imagem dentro do email (o HTML chama-a por «cid:»), como o binding a pede. O conteúdo vai em
+ * base64: com um Uint8Array, o binding da produção mandou a parte da imagem VAZIA (0 bytes, visto no
+ * original no Gmail a 28 nov 2026), embora o «wrangler dev» a guardasse inteira.
+ */
 type ImagemDoEmail = {
   disposition: 'inline';
   contentId: string;
   filename: string;
   type: string;
-  content: Uint8Array;
+  content: string;
 };
 
 /** O que daqui se usa do binding do Email Sending: o send() com o email já montado. */
@@ -83,14 +87,14 @@ const ID_DO_CABECALHO = 'nunos-lab';
 /** Depois da frase da pré-visualização: espaços que não se vêem, para a lista não juntar o resto do email. */
 const FIM_DA_PREVIA = '&#847;&zwnj;&nbsp;'.repeat(60);
 
-/** O logótipo (a palavra da marca a preto, sobre o creme), como bytes para ir dentro do email. */
+/** O logótipo (a palavra da marca a preto, sobre o creme), em base64, para ir dentro do email. */
 function imagemDoCabecalho(): ImagemDoEmail {
   return {
     disposition: 'inline',
     contentId: ID_DO_CABECALHO,
     filename: 'nunos-lab.png',
     type: 'image/png',
-    content: Uint8Array.from(atob(CABECALHO_DO_EMAIL), (c) => c.charCodeAt(0)),
+    content: CABECALHO_DO_EMAIL,
   };
 }
 

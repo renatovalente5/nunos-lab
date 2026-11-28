@@ -53,8 +53,12 @@ test('o email do código: no assunto e no corpo, nas duas línguas, sem ligaçõ
   assert.equal(cabecalho.contentId, 'nunos-lab');
   assert.equal(cabecalho.disposition, 'inline');
   assert.equal(cabecalho.type, 'image/png');
-  assert.deepEqual([...cabecalho.content.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'um PNG');
-  assert.ok(cabecalho.content.length > 5_000 && cabecalho.content.length < 40_000);
+  // Em base64 (com um Uint8Array, a produção mandou a parte vazia): um PNG inteiro, de 5 a 40 KB.
+  assert.equal(typeof cabecalho.content, 'string');
+  assert.match(cabecalho.content, /^[A-Za-z0-9+/]+=*$/);
+  const bytes = Uint8Array.from(atob(cabecalho.content), (c) => c.charCodeAt(0));
+  assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'um PNG');
+  assert.ok(bytes.length > 5_000 && bytes.length < 40_000);
   // O texto simples diz o mesmo que o HTML: as mesmas frases, pela mesma ordem.
   const frasesDoTexto = pt.texto.split('\n').filter(Boolean);
   const onde = frasesDoTexto.map((frase) => pt.html.indexOf(`>${frase}<`));
