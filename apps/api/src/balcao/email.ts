@@ -4,25 +4,12 @@
  * quando estiver na Cloudflare). Sem os dois, entrar por email fica desligado e a app não mostra o
  * botão. No «wrangler dev» fica sempre ligado, e o código vem na resposta (para a prova da API).
  */
-import { MINUTOS_DO_CODIGO, type Lingua } from '@nunos-lab/dominio';
+import { MINUTOS_DO_CODIGO, SITIO_DA_APP, type Lingua } from '@nunos-lab/dominio';
 import {
   ALTURA_DO_CABECALHO,
-  CABECALHO_DO_EMAIL,
   LARGURA_DO_CABECALHO,
+  VERSAO_DO_CABECALHO,
 } from './imagens-do-email.ts';
-
-/**
- * Uma imagem dentro do email (o HTML chama-a por «cid:»), como o binding a pede. O conteúdo vai em
- * base64: com um Uint8Array, o binding da produção mandou a parte da imagem VAZIA (0 bytes, visto no
- * original no Gmail a 28 nov 2026), embora o «wrangler dev» a guardasse inteira.
- */
-type ImagemDoEmail = {
-  disposition: 'inline';
-  contentId: string;
-  filename: string;
-  type: string;
-  content: string;
-};
 
 /** O que daqui se usa do binding do Email Sending: o send() com o email já montado. */
 type Envio = {
@@ -32,7 +19,6 @@ type Envio = {
     subject: string;
     text: string;
     html: string;
-    attachments?: ImagemDoEmail[];
   }): Promise<{ messageId: string }>;
 };
 type ComEmail = { EMAIL?: Envio; EMAIL_REMETENTE?: string; MODO?: string };
@@ -82,33 +68,28 @@ const CINZENTO_CLARO = '#6B665D';
 const LINHA = '#E4DED3';
 /** A largura do email (o logótipo, mais estreito, vai ao meio). */
 const LARGURA_DO_EMAIL = 464;
-/** O nome da imagem do logótipo dentro do email (o «cid:» do HTML). */
-const ID_DO_CABECALHO = 'nunos-lab';
 /** Depois da frase da pré-visualização: espaços que não se vêem, para a lista não juntar o resto do email. */
 const FIM_DA_PREVIA = '&#847;&zwnj;&nbsp;'.repeat(60);
 
-/** O logótipo (a palavra da marca a preto, sobre o creme), em base64, para ir dentro do email. */
-function imagemDoCabecalho(): ImagemDoEmail {
-  return {
-    disposition: 'inline',
-    contentId: ID_DO_CABECALHO,
-    filename: 'nunos-lab.png',
-    type: 'image/png',
-    content: CABECALHO_DO_EMAIL,
-  };
-}
+/**
+ * O logótipo (a palavra da marca a preto, sobre o creme), no site da app: o site publica-se antes da API.
+ * Ia DENTRO do email (anexo inline, cid:), mas o Email Sending da Cloudflare (em beta) mandou a parte da
+ * imagem VAZIA na produção, com o conteúdo em bytes e em base64 (visto no original no Gmail, 28 nov 2026).
+ * A versão muda com a imagem: o Gmail guarda as imagens pela morada.
+ */
+export const LOGOTIPO_DO_EMAIL = `${SITIO_DA_APP}/email/nunos-lab.png?v=${VERSAO_DO_CABECALHO}`;
 
 /**
  * O email do código (o Renato, 28 nov 2026: com o logótipo). O código vai no assunto (o iPhone e o Gmail
  * mostram-no no aviso e oferecem-se para o preencher) e grande no corpo. Sem ligações. Tem uma só imagem,
- * o logótipo a preto (o Renato preferiu-o ao rectângulo preto), que vai dentro do email (`imagens`, para o
- * binding): o email não pede nada a nenhum servidor. É feito com tabelas e estilos em cada elemento, como o Gmail e o Outlook pedem.
- * Nada vindo de quem pediu entra no email. O texto simples diz o mesmo que o HTML.
+ * o logótipo a preto (o Renato preferiu-o ao rectângulo preto), do site da app. É feito com tabelas e
+ * estilos em cada elemento, como o Gmail e o Outlook pedem. Nada vindo de quem pediu entra no email. O
+ * texto simples diz o mesmo que o HTML.
  */
 export function emailDoCodigo(
   codigo: string,
   lingua: Lingua,
-): { assunto: string; texto: string; html: string; imagens: ImagemDoEmail[] } {
+): { assunto: string; texto: string; html: string } {
   if (!/^\d{6}$/.test(codigo)) throw new Error('Um código tem 6 algarismos');
   const f = FRASES[lingua] ?? FRASES.pt;
   const texto = `${f.titulo}\n${f.instrucao}\n\n${codigo}\n\n${f.validade}\n\n${f.ignorar}\n`;
@@ -130,7 +111,7 @@ export function emailDoCodigo(
 <tr><td align="center" style="padding:24px 20px 44px;">
 <!--[if mso]><table role="presentation" width="${L}" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:${L}px;">
-<tr><td align="center" style="padding:0 0 12px;"><img src="cid:${ID_DO_CABECALHO}" width="${LL}" height="${ALTURA_DO_CABECALHO}" alt="Nuno's Lab" style="display:block;margin:0 auto;width:${LL}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:${LETRA};font-size:22px;font-weight:700;color:${PRETO};"></td></tr>
+<tr><td align="center" style="padding:0 0 12px;"><img src="${LOGOTIPO_DO_EMAIL}" width="${LL}" height="${ALTURA_DO_CABECALHO}" alt="Nuno's Lab" style="display:block;margin:0 auto;width:${LL}px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:${LETRA};font-size:22px;font-weight:700;color:${PRETO};"></td></tr>
 <tr><td align="center" style="padding:0 8px 8px;font-family:${LETRA};font-size:26px;line-height:32px;font-weight:700;color:${PRETO};">${f.titulo}</td></tr>
 <tr><td align="center" style="padding:0 8px 28px;font-family:${LETRA};font-size:16px;line-height:24px;color:${CINZENTO};">${f.instrucao}</td></tr>
 <tr><td style="padding:0 0 20px;">
@@ -147,7 +128,7 @@ export function emailDoCodigo(
 </body>
 </html>
 `;
-  return { assunto: f.assunto(codigo), texto, html, imagens: [imagemDoCabecalho()] };
+  return { assunto: f.assunto(codigo), texto, html };
 }
 
 /**
@@ -171,7 +152,6 @@ export async function mandarCodigo(
       subject: m.assunto,
       text: m.texto,
       html: m.html,
-      attachments: m.imagens,
     });
   } catch (erro) {
     const codigoDoErro = (erro as { code?: unknown }).code;

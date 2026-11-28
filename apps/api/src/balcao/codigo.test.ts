@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { codigoNovo, iguais, redeDe } from './codigo.ts';
-import { NOME_DO_REMETENTE, emailDoCodigo, emailLigado } from './email.ts';
+import { LOGOTIPO_DO_EMAIL, NOME_DO_REMETENTE, emailDoCodigo, emailLigado } from './email.ts';
+import { VERSAO_DO_CABECALHO } from './imagens-do-email.ts';
 
 test('o código novo: seis algarismos, sem vício nos primeiros (28 nov 2026)', () => {
   const vistos = new Set<string>();
@@ -43,22 +46,24 @@ test('o email do código: no assunto e no corpo, nas duas línguas, sem ligaçõ
   assert.match(pt.texto, /Vale 10 minutos/);
   assert.match(pt.html, /<html lang="pt-PT">/);
   assert.match(pt.html, />012345</);
-  assert.doesNotMatch(pt.html, /<a\s|https?:/i, 'nem ligações nem nada de fora');
+  assert.doesNotMatch(pt.html, /<a\s/i, 'sem ligações');
   assert.ok(pt.html.includes(NOME_DO_REMETENTE));
-  // O logótipo (28 nov 2026): uma só imagem, a que vai dentro do email, chamada pelo cid.
+  // O logótipo (28 nov 2026): uma só imagem, a do site da app com a versão dela, e nada mais de fora.
   const imgs = [...pt.html.matchAll(/<img\s[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(imgs, ['cid:nunos-lab']);
-  assert.equal(pt.imagens.length, 1);
-  const [cabecalho] = pt.imagens;
-  assert.equal(cabecalho.contentId, 'nunos-lab');
-  assert.equal(cabecalho.disposition, 'inline');
-  assert.equal(cabecalho.type, 'image/png');
-  // Em base64 (com um Uint8Array, a produção mandou a parte vazia): um PNG inteiro, de 5 a 40 KB.
-  assert.equal(typeof cabecalho.content, 'string');
-  assert.match(cabecalho.content, /^[A-Za-z0-9+/]+=*$/);
-  const bytes = Uint8Array.from(atob(cabecalho.content), (c) => c.charCodeAt(0));
-  assert.deepEqual([...bytes.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'um PNG');
-  assert.ok(bytes.length > 5_000 && bytes.length < 40_000);
+  assert.deepEqual(imgs, [LOGOTIPO_DO_EMAIL]);
+  assert.match(
+    LOGOTIPO_DO_EMAIL,
+    /^https:\/\/renatovalente5\.github\.io\/nunos-lab\/email\/nunos-lab\.png\?v=[0-9a-f]{10}$/,
+  );
+  assert.deepEqual(
+    [...pt.html.matchAll(/https?:\/\/[^"'\s)]+/g)].map((m) => m[0]),
+    [LOGOTIPO_DO_EMAIL],
+    'nada mais de fora',
+  );
+  // A imagem que o site publica é um PNG, e a versão na morada é a dela.
+  const png = readFileSync(new URL('../../../cliente/public/email/nunos-lab.png', import.meta.url));
+  assert.deepEqual([...png.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'um PNG');
+  assert.equal(createHash('sha256').update(png).digest('hex').slice(0, 10), VERSAO_DO_CABECALHO);
   // O texto simples diz o mesmo que o HTML: as mesmas frases, pela mesma ordem.
   const frasesDoTexto = pt.texto.split('\n').filter(Boolean);
   const onde = frasesDoTexto.map((frase) => pt.html.indexOf(`>${frase}<`));

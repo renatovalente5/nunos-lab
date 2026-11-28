@@ -1,27 +1,35 @@
 /**
  * O logótipo do email do código (o Renato, 28 nov 2026: «tens de meter o logo do Nuno's Lab» e, depois do
  * rectângulo preto, «ficava melhor o logo em preto»): a palavra oficial (marca/originais, a nominativa
- * branca) pintada a preto da marca, sobre o creme do email. Escreve apps/api/src/balcao/imagens-do-email.ts.
+ * branca) pintada a preto da marca, sobre o creme do email.
  *
- * A imagem vai DENTRO do email (anexo «inline», cid:), e não por uma morada: chega com o email, sem pedir
- * nada a nenhum servidor (nem dizer quando se abriu), e o Outlook não a esconde.
+ * Escreve:
+ * - a imagem em apps/cliente/public/email/nunos-lab.png. Vai com o site, e o email chama-a pela morada;
+ * - o tamanho e a versão em apps/api/src/balcao/imagens-do-email.ts. A versão (`?v=`) muda com a imagem, e o
+ *   Gmail, que guarda as imagens pela morada, não mostra a antiga.
+ *
+ * Primeiro ia DENTRO do email (anexo inline, cid:). O Email Sending da Cloudflare (em beta) mandou a parte da
+ * imagem vazia na produção, com o conteúdo em bytes e em base64 (28 nov 2026). O «wrangler dev» guardava-a
+ * inteira.
  *
  * O creme vai pintado na imagem, com cantos redondos e transparentes por fora: no email claro é igual ao
  * fundo e não se vê. O Gmail do iPhone, no modo escuro, troca as cores do email mas não as das imagens: uma
  * palavra preta sem fundo ficava preta sobre preto. Assim fica um cartão creme com a palavra.
  * O PNG é a cores verdadeiras (sem paleta), para o creme ser exactamente o do email.
  *
- * Corre-se à mão quando a marca mudar:
+ * Corre-se à mão quando a marca mudar, e publica-se o site ANTES da API:
  *   node scripts/imagens-do-email.mjs
  * Usa o sharp que o Expo já traz para o node_modules (como o imagens-do-passe.mjs).
  */
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PALAVRA = join(RAIZ, 'marca/originais/Nunos-lab_LG_NunosLab_V.Nominativa_White-2048x555.png');
+const IMAGEM = join(RAIZ, 'apps/cliente/public/email/nunos-lab.png');
 const SAIDA = join(RAIZ, 'apps/api/src/balcao/imagens-do-email.ts');
 
 /** O tamanho no email (px) e a densidade da imagem (3×: nítida nos iPhones). */
@@ -72,17 +80,19 @@ const png = await sharp(fundo)
   .png({ palette: false, compressionLevel: 9 })
   .toBuffer();
 
+mkdirSync(dirname(IMAGEM), { recursive: true });
+writeFileSync(IMAGEM, png);
+const versao = createHash('sha256').update(png).digest('hex').slice(0, 10);
 writeFileSync(
   SAIDA,
   `/**
  * O logótipo do email do código, feito por scripts/imagens-do-email.mjs a partir da marca oficial: a palavra
- * a preto sobre o creme do email, ${LARGURA} × ${ALTURA} px no email (a imagem tem ${DENSIDADE}×). O creme é o do
- * fundo (não se vê no email claro; no escuro do Gmail fica um cartão). Não se edita à mão: corre-se o script.
+ * a preto sobre o creme do email, ${LARGURA} × ${ALTURA} px no email (a imagem tem ${DENSIDADE}×). A imagem está no
+ * site (apps/cliente/public/email/nunos-lab.png); a versão muda com ela. Não se edita à mão: corre-se o script.
  */
 export const LARGURA_DO_CABECALHO = ${LARGURA};
 export const ALTURA_DO_CABECALHO = ${ALTURA};
-export const CABECALHO_DO_EMAIL =
-  '${png.toString('base64')}';
+export const VERSAO_DO_CABECALHO = '${versao}';
 `,
 );
-console.log(`${SAIDA}: ${W} × ${H} px, ${Math.round(png.length / 1024)} KB`);
+console.log(`${IMAGEM}: ${W} × ${H} px, ${Math.round(png.length / 1024)} KB, versão ${versao}`);
