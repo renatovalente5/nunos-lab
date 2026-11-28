@@ -43,12 +43,32 @@ test('o email do código: no assunto e no corpo, nas duas línguas, sem ligaçõ
   assert.match(pt.texto, /Vale 10 minutos/);
   assert.match(pt.html, /<html lang="pt-PT">/);
   assert.match(pt.html, />012345</);
-  assert.doesNotMatch(pt.html, /<a\s|<img\s|https?:/i, 'nem ligações nem imagens');
+  assert.doesNotMatch(pt.html, /<a\s|https?:/i, 'nem ligações nem nada de fora');
   assert.ok(pt.html.includes(NOME_DO_REMETENTE));
+  // O logótipo (28 nov 2026): uma só imagem, a que vai dentro do email, chamada pelo cid.
+  const imgs = [...pt.html.matchAll(/<img\s[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(imgs, ['cid:nunos-lab']);
+  assert.equal(pt.imagens.length, 1);
+  const [cabecalho] = pt.imagens;
+  assert.equal(cabecalho.contentId, 'nunos-lab');
+  assert.equal(cabecalho.disposition, 'inline');
+  assert.equal(cabecalho.type, 'image/png');
+  assert.deepEqual([...cabecalho.content.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], 'um PNG');
+  assert.ok(cabecalho.content.length > 5_000 && cabecalho.content.length < 40_000);
+  // O texto simples diz o mesmo que o HTML: as mesmas frases, pela mesma ordem.
+  const frasesDoTexto = pt.texto.split('\n').filter(Boolean);
+  const onde = frasesDoTexto.map((frase) => pt.html.indexOf(`>${frase}<`));
+  assert.ok(
+    onde.every((i, n) => i > 0 && (n === 0 || i > onde[n - 1])),
+    'cada frase do texto no HTML, pela mesma ordem',
+  );
+  assert.equal(frasesDoTexto.length, 5);
   const en = emailDoCodigo('987654', 'en');
   assert.equal(en.assunto, "987654 is your Nuno's Lab code");
   assert.match(en.texto, /valid for 10 minutes/);
   assert.match(en.html, /<html lang="en-GB">/);
+  for (const frase of en.texto.split('\n').filter(Boolean))
+    assert.ok(en.html.includes(`>${frase}<`), frase);
   assert.throws(() => emailDoCodigo('12345', 'pt'), /6 algarismos/);
   assert.throws(() => emailDoCodigo('<b>1</b>', 'pt'));
 });
