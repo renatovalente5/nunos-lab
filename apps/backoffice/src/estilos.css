@@ -3033,9 +3033,14 @@ details.gaveta[open] > summary > .resumo {
   display: none;
 }
 @media print {
+  /* O fundo da folha também preto, e impresso mesmo com «Gráficos de fundo» desligado (o normal no
+     Chrome): sem o print-color-adjust, a folha saía branca à volta do cartaz, 1 mm em baixo (o cartaz tem
+     209 mm, para não passar a uma 2.ª folha). O Renato, 28 nov 2026. */
   html.a-imprimir-o-cartaz,
   html.a-imprimir-o-cartaz body {
     background: #0a0a0a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   html.a-imprimir-o-cartaz body > :not(.cartaz-do-qr) {
     display: none !important;
@@ -3086,6 +3091,8 @@ details.gaveta[open] > summary > .resumo {
     font-weight: 700;
     line-height: 1.35;
     max-width: 110mm;
+    /* Duas linhas do mesmo tamanho: sem isto, «balcão» ficava sozinho na segunda (28 nov 2026). */
+    text-wrap: balance;
   }
   .cartaz-do-qr .um-por-dia {
     font-size: 10pt;

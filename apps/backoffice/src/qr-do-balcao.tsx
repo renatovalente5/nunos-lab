@@ -87,7 +87,11 @@ export function QrDoBalcao({ lojaId, loja }: { lojaId: number; loja: string }) {
     const raiz = document.documentElement;
     raiz.classList.add('a-imprimir-o-cartaz');
     const pagina = document.createElement('style');
-    pagina.textContent = '@page { size: A5 portrait; margin: 0; }';
+    // A5 com 148,25 mm e não 148 (o Renato, 28 nov 2026: o PDF tinha uma risca branca à direita). O Chrome
+    // arredonda a folha do PDF a passos de 0,96 pt: os 148 mm (419,5 pt) davam 420 pt, e o meio ponto a mais
+    // ficava fora da página, onde nem o fundo pinta. Com 148,25 mm (420,2 pt) a folha continua 420 pt, e a
+    // página cobre-a toda. Os 210 mm dão 594,96 pt, por baixo da página: a altura já cobria.
+    pagina.textContent = '@page { size: 148.25mm 210mm; margin: 0; }';
     document.head.appendChild(pagina);
     const acabou = () => setAImprimir(false);
     window.addEventListener('afterprint', acabou);
