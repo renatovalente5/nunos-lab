@@ -4315,18 +4315,18 @@ await passo(
   },
 );
 
-// ——— 27 nov 2026 (o Nuno): o valor dos convites a meio caminho, os dias das vantagens, o QR do balcão ———
+// ——— 27 e 28 nov 2026 (o Nuno): o valor dos convites a meio caminho, os dias das vantagens, o QR do balcão ———
 
 await passo(
-  'convites: um valor novo vale para os aceites, e quem convidou recebe o maior dos dois (27 nov 2026)',
+  'convites: mudar o valor não mexe nos já aceites, nem a subir nem a descer (o Nuno, 28 nov 2026)',
   async () => {
     const dono = await entrarNaBalcao('dono.prova@gmail.com');
     await saldoProva.convites({ ...PREDEFINIDOS, valorPadrinho: 100, valorConvidado: 100 });
-    const p = await saldoProva.cliente('Padrinho Maior');
+    const p = await saldoProva.cliente('Padrinho Do Dia');
     const subiu = await saldoProva.cliente('Convidado Subiu');
     const desceu = await saldoProva.cliente('Convidado Desceu');
     const codigo = await saldoProva.codigo(p);
-    // Aceite a 1 €; o Nuno sobe para 2 € antes da visita: a carteira já o promete, e recebe 2 €.
+    // Aceite a 1 €; o Nuno sobe para 2 € antes da visita: fica 1 €, na carteira e no pagamento.
     assert.equal((await saldoProva.aceitar(subiu, codigo)).status, 200);
     assert.equal(
       await saldoProva.saldo(subiu),
@@ -4335,17 +4335,17 @@ await passo(
     );
     await saldoProva.convites({ valorPadrinho: 200 });
     const porVisitar = (await saldoProva.carteira(p)).convites.lista.find((v) => !v.visitouEm);
-    assert.equal(porVisitar.premio, 200, 'a carteira diz o que vai receber');
+    assert.equal(porVisitar.premio, 100, 'a carteira diz o do dia em que o amigo aceitou');
     await saldoProva.carimbar(subiu, dono);
-    assert.equal(await saldoProva.saldo(p), 200);
-    // Aceite a 2 € (e 1,50 € para o convidado); o Nuno desce para 1 €: recebe os 2 € prometidos.
+    assert.equal(await saldoProva.saldo(p), 100, 'subir não mexe no já aceite');
+    // Aceite a 2 € (e 1,50 € para o convidado); o Nuno desce para 1 €: recebe os 2 € do dia.
     await saldoProva.convites({ valorConvidado: 150 });
     assert.equal((await saldoProva.aceitar(desceu, codigo)).status, 200);
     assert.equal(await saldoProva.saldo(desceu), 150, 'o convidado com cêntimos');
     await saldoProva.convites({ valorPadrinho: 100, valorConvidado: 100 });
     await saldoProva.carimbar(desceu, dono);
-    assert.equal(await saldoProva.saldo(p), 400);
-    // O convite guarda o do dia em que foi aceite; o pagamento é o maior dos dois (calculado ao pagar).
+    assert.equal(await saldoProva.saldo(p), 300, 'descer não mexe no já aceite');
+    // Paga-se o que ficou no convite no dia em que foi aceite.
     const premios = daBaseLocal(
       `SELECT v.premio_padrinho AS convite, m.valor FROM convites v
        JOIN movimentos_de_saldo m ON m.convite_id = v.id AND m.tipo = 'convite' AND m.anulado_em IS NULL
@@ -4354,17 +4354,17 @@ await passo(
     assert.deepEqual(
       premios.map((x) => [x.convite, x.valor]),
       [
-        [100, 200],
+        [100, 100],
         [200, 200],
       ],
     );
-    // A carteira diz o que se pagou, não o do dia em que foi aceite.
+    // A carteira diz o que se pagou.
     assert.deepEqual(
       (await saldoProva.carteira(p)).convites.lista
         .filter((v) => v.visitouEm)
         .map((v) => v.premio)
         .sort(),
-      [200, 200],
+      [100, 200],
     );
     // Com os convites desligados, o já aceite paga o que foi prometido (o de agora não conta).
     const tarde = await saldoProva.cliente('Convidado Tarde');
@@ -4372,14 +4372,14 @@ await passo(
     assert.equal((await saldoProva.aceitar(tarde, codigo)).status, 200);
     await saldoProva.convites({ ligado: false, valorPadrinho: 500 });
     await saldoProva.carimbar(tarde, dono);
-    assert.equal(await saldoProva.saldo(p), 550, '+1,50 €, e não os 5 € de agora');
+    assert.equal(await saldoProva.saldo(p), 450, '+1,50 €, e não os 5 € de agora');
     await saldoProva.convites(PREDEFINIDOS);
-    // Ao balcão usam-se cêntimos (0,50 € de 5,50 €): o saldo usa-se com um corte.
+    // Ao balcão usam-se cêntimos (0,50 € de 4,50 €): o saldo usa-se com um corte.
     assert.equal((await saldoProva.ficha(tarde, dono)).saldo.valor, 100);
     await saldoProva.carimbar(p, dono);
     const r = await saldoProva.usar(p, 50, dono);
     assert.equal(r.status, 200, 'usar 0,50 €');
-    assert.equal(await saldoProva.saldo(p), 500);
+    assert.equal(await saldoProva.saldo(p), 400);
   },
 );
 

@@ -486,7 +486,7 @@ function GavetaDoSaldo({
                     ) : v.visitouEm !== null ? (
                       <Etiqueta tom="bom">{s.jaFoi}</Etiqueta>
                     ) : (
-                      // Por visitar, quanto vai receber (o maior dos dois, que a API calcula).
+                      // Por visitar, quanto vai receber (o do dia em que o amigo aceitou, que a API dá).
                       <Etiqueta semPonto>
                         {v.premio > 0
                           ? s.aindaNaoFoiRecebe(euros(v.premio, lingua))

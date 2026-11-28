@@ -30,10 +30,10 @@ export const pt = {
   diasNoResumo: (dias: number) => `vantagens ${dias} dias`,
   // Os convites (o Renato, 10 nov 2026); com cêntimos desde 27 nov (1,50 €).
   convitesLigados: 'Convites ligados',
-  // Os convites já aceites: o convidado já recebeu; quem convidou recebe o maior dos dois valores (o do dia
-  // em que o amigo aceitou e o de agora), e pagam mesmo desligados (o Renato, 27 nov 2026).
+  // Os convites já aceites ficam com os valores do dia em que o amigo aceitou, a subir e a descer, e pagam
+  // mesmo desligados (o Nuno, 28 nov 2026: «o que está para trás fica como estava»).
   convitesAjuda:
-    'Quem convida ganha quando o amigo for à barbearia; o amigo ganha logo. Um valor novo vale para os convites novos; nos já aceites, quem convidou recebe o maior dos dois. Desligar não mexe nos já aceites.',
+    'Quem convida ganha quando o amigo for à barbearia; o amigo ganha logo. Mudar os valores, ou desligar, não mexe nos convites já aceites: ficam com os valores do dia em que o amigo aceitou.',
   valorPadrinho: 'Quem convida ganha (€)',
   valorConvidado: 'O convidado ganha (€)',
   eurosErrados: (maximo: string) => `De 0 a ${maximo}, em euros (ex.: 1,50).`,
@@ -72,7 +72,7 @@ export const en: typeof pt = {
   diasNoResumo: (dias) => `perks ${dias} days`,
   convitesLigados: 'Invites on',
   convitesAjuda:
-    'The inviter earns once their friend visits the barbershop; the friend earns straight away. A new amount applies to new invites; for invites already accepted, the inviter gets the higher of the two. Switching off doesn’t affect invites already accepted.',
+    'The inviter earns once their friend visits the barbershop; the friend earns straight away. Changing the amounts, or switching off, doesn’t affect invites already accepted: they keep the amounts from the day the friend accepted.',
   valorPadrinho: 'Inviter earns (€)',
   valorConvidado: 'Invited friend earns (€)',
   eurosErrados: (maximo) => `From €0 to ${maximo}, in euros (e.g. 1.50).`,

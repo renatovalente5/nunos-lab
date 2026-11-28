@@ -25,7 +25,6 @@ import { anularCarimbo } from '../carimbos.ts';
 import {
   consultaDoSaldo,
   consultaDosMovimentos,
-  lerConvites,
   movimentoPublico,
   saldoDe,
   type LinhaDoMovimento,
@@ -139,7 +138,6 @@ rotasDosClientes.get('/clientes', async (c) => {
 
 async function lerFicha(c: C, id: number): Promise<FichaDoCliente> {
   const db = c.env.DB;
-  const convites = await lerConvites(db);
   const [cliente, cartoes, carimbos, saldo, movimentos, feitos, recebido, codigoConvite] =
     await db.batch([
       db.prepare(`${LISTA} WHERE k.id = ?`).bind(id),
@@ -253,11 +251,9 @@ async function lerFicha(c: C, id: number): Promise<FichaDoCliente> {
         nome: v.nome,
         criadoEm: v.criado_em,
         visitouEm: v.visitou_em,
-        // Ainda por visitar, o que vai receber: o maior dos dois (27 nov 2026, como balcao/rotas.ts paga).
-        premio:
-          v.visitou_em === null
-            ? Math.max(v.premio_padrinho, convites.ligado ? convites.valorPadrinho : 0)
-            : (v.pago ?? v.premio_padrinho),
+        // Ainda por visitar, o que vai receber: o do dia em que o amigo aceitou (o Nuno, 28 nov 2026, como
+        // balcao/rotas.ts paga). Depois da visita, o que se pagou.
+        premio: v.visitou_em === null ? v.premio_padrinho : (v.pago ?? v.premio_padrinho),
         premioEm: v.premio_em,
         apagado: v.apagado_em !== null,
       })),

@@ -56,7 +56,7 @@ import {
   type LinhaCartao,
 } from '../programa.ts';
 import { anularCarimbo } from '../carimbos.ts';
-import { consultaDoSaldo, lerConvites, saldoDe } from '../saldo.ts';
+import { consultaDoSaldo, saldoDe } from '../saldo.ts';
 import { agora, corpo, linguaDoPedido, recusar, traduzirErroDaBase } from '../util.ts';
 import { nomeLimpo } from '../nomes.ts';
 import { tocarPasse } from '../wallet/servico.ts';
@@ -550,7 +550,7 @@ export async function carimbar(
     await exigirCartaoDeOutro(c, cliente.id);
     await exigirConvidadoDeOutro(c, cliente.id);
   }
-  const [programa, convites] = await Promise.all([lerPrograma(db), lerConvites(db)]);
+  const programa = await lerPrograma(db);
   // O carimbo conta no instante em que chega. A hora que as apps de antes mandavam da fila sem rede
   // já não conta: com ela, quem tivesse uma sessão da equipa dava um carimbo por cada um dos 7 dias de
   // trás, sem «Carimbar na mesma», fora do «Hoje» e sem «repetido» (revisão de 9 nov 2026).
@@ -671,20 +671,20 @@ export async function carimbar(
            AND NOT ${eDaPessoa('convites.padrinho_id', '?3')}`,
       )
       .bind(cliente.id, p.chave, pessoa?.id ?? null),
-    // O prémio é o maior dos dois: o do dia em que o amigo aceitou (fica no convite) e o de agora, com os
-    // convites ligados (o Renato, 27 nov 2026). Calcula-se aqui, ao pagar, e não se grava no convite: uma
-    // visita anulada já não deixava o valor mais alto para a seguinte (2.ª revisão de 27 nov 2026).
+    // O prémio é o do dia em que o amigo aceitou, que fica no convite: mudar o valor no backoffice só vale
+    // para os convites novos, a subir e a descer (o Nuno, 28 nov 2026: «quando altero o valor, o que está
+    // para trás fica como estava»; de 27 a 28 nov pagou-se o maior dos dois).
     db
       .prepare(
         `INSERT INTO movimentos_de_saldo (cliente_id, valor, tipo, convite_id)
-         SELECT v.padrinho_id, max(v.premio_padrinho, ?3), 'convite', v.id FROM convites v
-         WHERE v.convidado_id = ?1 AND max(v.premio_padrinho, ?3) > 0
+         SELECT v.padrinho_id, v.premio_padrinho, 'convite', v.id FROM convites v
+         WHERE v.convidado_id = ?1 AND v.premio_padrinho > 0
            AND v.carimbo_id = (SELECT id FROM carimbos WHERE chave = ?2)
            AND NOT EXISTS (SELECT 1 FROM movimentos_de_saldo m
                            WHERE m.convite_id = v.id AND m.tipo = 'convite' AND m.anulado_em IS NULL)
            AND EXISTS (SELECT 1 FROM clientes k WHERE k.id = v.padrinho_id AND k.apagado_em IS NULL)`,
       )
-      .bind(cliente.id, p.chave, convites.ligado ? convites.valorPadrinho : 0),
+      .bind(cliente.id, p.chave),
   ];
   let r: D1Result[];
   try {
