@@ -88,8 +88,10 @@ export const exigirPessoa: MiddlewareHandler<Ambiente> = async (c, next) => {
 export const rotasDeEntradaDaBalcao = new Hono<Ambiente>();
 
 async function travar(c: C) {
-  const ip = c.req.header('CF-Connecting-IP') ?? 'local';
-  if (!(await c.env.TRAVAO.limit({ key: `entrar:${ip}` }))?.success)
+  // Pela rede e não pelo endereço: no IPv6 cada aparelho tem milhões de endereços no mesmo /64, e cada um
+  // tinha a sua conta (revisão de 28 nov 2026). No IPv4 é o mesmo endereço.
+  const rede = redeDe(c.req.header('CF-Connecting-IP') ?? 'local');
+  if (!(await c.env.TRAVAO.limit({ key: `entrar:${rede}` }))?.success)
     recusar(429, 'muitas_tentativas');
 }
 
@@ -165,13 +167,17 @@ const MINUTOS_DA_LIGACAO = 15;
 
 /**
  * A recusa de uma Apple ou Google que não deu com ninguém. Com o email ligado, leva uma ligação: se a
- * pessoa confirmar o email da equipa com o código nos 15 minutos seguintes, esta forma fica dela.
+ * pessoa confirmar o email da equipa com o código nos 15 minutos seguintes, esta forma fica dela. Leva
+ * também o email dessa conta, quando se sabe (a Apple escondida não o diz): a app mostra QUAL conta vai
+ * ficar ligada, para quem entrar a seguir no mesmo telemóvel não ligar a de outra pessoa sem dar por
+ * isso (revisão de 28 nov 2026).
  */
 async function recusarSemPessoa(
   c: C,
   erro: 'sem_acesso' | 'email_escondido',
   tipo: Forma,
   sujeito: string,
+  conta: string | null,
 ): Promise<never> {
   if (!emailLigado(c.env)) recusar(403, erro);
   const ligar = aleatorio(32);
@@ -181,7 +187,7 @@ async function recusarSemPessoa(
     .bind(blob(await sha256(ligar)), tipo, sujeito, MINUTOS_DA_LIGACAO * 60)
     .run();
   throw new HTTPException(403, {
-    res: new Response(JSON.stringify({ erro, ligar }), {
+    res: new Response(JSON.stringify({ erro, ligar, conta }), {
       status: 403,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     }),
@@ -202,7 +208,13 @@ async function entrarComForma(
   }
   const ligada = await pessoaDaFormaLigada(c, f.tipo, f.sujeito);
   if (ligada) return abrirSessao(c, ligada);
-  return recusarSemPessoa(c, f.email ? 'sem_acesso' : 'email_escondido', f.tipo, f.sujeito);
+  return recusarSemPessoa(
+    c,
+    f.email ? 'sem_acesso' : 'email_escondido',
+    f.tipo,
+    f.sujeito,
+    f.email,
+  );
 }
 
 /** A ligação que a recusa deu passa a forma para esta pessoa (caducada ou desconhecida: entra sem ligar). */
@@ -300,7 +312,8 @@ rotasDeEntradaDaBalcao.get('/entrar/formas', (c) => c.json({ email: emailLigado(
 /**
  * Pedir o código. A resposta é a mesma esteja ou não o email na equipa (ninguém descobre pela app quem
  * é parceiro), e os limites contam igual nos dois casos; o email só sai para quem é, e depois da
- * resposta. Pedir outra vez antes dos 30 s não manda outro: vale o que já foi.
+ * resposta. Pedir outra vez antes dos 30 s não manda outro: vale o que já foi. Um email fechado pelos
+ * enganos de hoje já não recebe códigos (só davam «bloqueado»).
  */
 rotasDeEntradaDaBalcao.post('/entrar/email', async (c) => {
   await travar(c);
@@ -310,34 +323,29 @@ rotasDeEntradaDaBalcao.post('/entrar/email', async (c) => {
   if (!email) recusar(400, 'email_invalido');
   const db = c.env.DB;
   const rede = await resumoDaRede(c);
-  const conta = await db
-    .prepare(
-      `SELECT
-         (SELECT count(*) FROM codigos_de_entrada WHERE email = ?1 AND criado_em > unixepoch() - 3600) AS hora,
-         (SELECT count(*) FROM codigos_de_entrada WHERE email = ?1 AND criado_em > unixepoch() - 86400) AS dia,
-         (SELECT max(criado_em) FROM codigos_de_entrada WHERE email = ?1 AND usado_em IS NULL
-            AND expira_em > unixepoch()) AS ultimo,
-         (SELECT count(*) FROM codigos_de_entrada WHERE rede = ?2 AND criado_em > unixepoch() - 3600) AS da_rede`,
-    )
-    .bind(email, rede)
-    .first<{ hora: number; dia: number; ultimo: number | null; da_rede: number }>();
-  const ha = conta?.ultimo ? agora() - conta.ultimo : Infinity;
-  if (ha < SEGUNDOS_PARA_REENVIAR)
-    return c.json({ ok: true, reenviarEm: SEGUNDOS_PARA_REENVIAR - Math.max(0, ha) });
-  if (
-    (conta?.hora ?? 0) >= CODIGOS_POR_HORA ||
-    (conta?.dia ?? 0) >= CODIGOS_POR_DIA ||
-    (conta?.da_rede ?? 0) >= CODIGOS_DA_REDE_POR_HORA
-  )
-    recusar(429, 'muitos_codigos');
   const pessoa = await db
     .prepare('SELECT id FROM equipa WHERE email = ? AND removido_em IS NULL AND activo = 1')
     .bind(email)
     .first<{ id: number }>();
   const codigo = codigoNovo();
-  await db
+  // Os limites e a gravação numa só instrução: a base faz uma de cada vez, e dois pedidos ao mesmo tempo já
+  // não passam os dois. Antes contava-se e gravava-se em dois passos, e uma rajada passava inteira (cada
+  // pedido um código e um email; revisão de 28 nov 2026).
+  const novo = await db
     .prepare(
-      'INSERT INTO codigos_de_entrada (email, resumo, pessoa_id, rede, expira_em) VALUES (?, ?, ?, ?, unixepoch() + ?)',
+      `INSERT INTO codigos_de_entrada (email, resumo, pessoa_id, rede, expira_em)
+       SELECT ?1, ?2, ?3, ?4, unixepoch() + ?5
+       WHERE NOT EXISTS (SELECT 1 FROM codigos_de_entrada WHERE email = ?1 AND usado_em IS NULL
+                           AND expira_em > unixepoch() AND criado_em > unixepoch() - ?6)
+         AND (SELECT count(*) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 3600) < ?7
+         AND (SELECT count(*) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 86400) < ?8
+         AND (SELECT count(*) FROM codigos_de_entrada
+              WHERE rede = ?4 AND criado_em > unixepoch() - 3600) < ?9
+         AND (SELECT coalesce(sum(tentativas), 0) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 86400) < ?10
+       RETURNING id`,
     )
     .bind(
       email,
@@ -345,8 +353,31 @@ rotasDeEntradaDaBalcao.post('/entrar/email', async (c) => {
       pessoa?.id ?? null,
       rede,
       MINUTOS_DO_CODIGO * 60,
+      SEGUNDOS_PARA_REENVIAR,
+      CODIGOS_POR_HORA,
+      CODIGOS_POR_DIA,
+      CODIGOS_DA_REDE_POR_HORA,
+      ENGANOS_POR_DIA,
     )
-    .run();
+    .first<{ id: number }>();
+  if (!novo) {
+    // Porquê: um código de há menos de 30 s (vale esse), o email fechado pelos enganos de hoje, ou os limites.
+    const estado = await db
+      .prepare(
+        `SELECT
+           (SELECT max(criado_em) FROM codigos_de_entrada WHERE email = ?1 AND usado_em IS NULL
+              AND expira_em > unixepoch()) AS ultimo,
+           (SELECT coalesce(sum(tentativas), 0) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 86400) AS enganos`,
+      )
+      .bind(email)
+      .first<{ ultimo: number | null; enganos: number }>();
+    const ha = estado?.ultimo ? agora() - estado.ultimo : Infinity;
+    if (ha < SEGUNDOS_PARA_REENVIAR)
+      return c.json({ ok: true, reenviarEm: SEGUNDOS_PARA_REENVIAR - Math.max(0, ha) });
+    if ((estado?.enganos ?? 0) >= ENGANOS_POR_DIA) recusar(429, 'codigo_bloqueado');
+    recusar(429, 'muitos_codigos');
+  }
   if (pessoa) c.executionCtx.waitUntil(mandarCodigo(c.env, email, codigo, linguaDoPedido(c)));
   return c.json({
     ok: true,
@@ -357,9 +388,10 @@ rotasDeEntradaDaBalcao.post('/entrar/email', async (c) => {
 });
 
 /**
- * Entrar com o código. Vale qualquer código deste email ainda por usar (o primeiro pode chegar depois
- * do segundo). Cada engano conta uma vez, no código mais novo; um código leva os enganos dele e os dos
- * que vieram depois (contra ele também se tentou): cinco acabam com ele, e quinze num dia fecham o email.
+ * Entrar com o código. Só vale o código mais novo deste email (revisão de 28 nov 2026: antes valia
+ * qualquer um ainda vivo, e cada palpite testava todos). Cada tentativa reserva-se ANTES de comparar,
+ * numa só instrução: cinco acabam com o código, e quinze num dia fecham o email. Palpites ao mesmo
+ * tempo já não passam do limite (antes todos liam as mesmas contas e comparavam).
  */
 rotasDeEntradaDaBalcao.post('/entrar/email/codigo', async (c) => {
   await travar(c);
@@ -378,43 +410,41 @@ rotasDeEntradaDaBalcao.post('/entrar/email/codigo', async (c) => {
   const email = normalizarEmail(pedido.email);
   if (!email) recusar(400, 'email_invalido');
   const db = c.env.DB;
-  const { results: deHoje } = await db
+  // A tentativa no código mais novo ainda vivo, se ele tiver menos de cinco e o email menos de quinze hoje.
+  // Conta também a que acerta: um código é sempre cinco tentativas, ao todo.
+  const tentativa = await db
     .prepare(
-      `SELECT id, resumo, pessoa_id, tentativas, usado_em IS NULL AND expira_em > unixepoch() AS vivo
-       FROM codigos_de_entrada WHERE email = ? AND criado_em > unixepoch() - 86400 ORDER BY id DESC`,
+      `UPDATE codigos_de_entrada SET tentativas = tentativas + 1
+       WHERE id = (SELECT id FROM codigos_de_entrada WHERE email = ?1 AND usado_em IS NULL
+                     AND expira_em > unixepoch() ORDER BY id DESC LIMIT 1)
+         AND tentativas < ?2
+         AND (SELECT coalesce(sum(tentativas), 0) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 86400) < ?3
+       RETURNING id, resumo, pessoa_id, tentativas`,
     )
-    .bind(email)
-    .all<{
-      id: number;
-      resumo: unknown;
-      pessoa_id: number | null;
-      tentativas: number;
-      vivo: number;
-    }>();
-  // Do mais novo para o mais antigo: os enganos que cada código já levou (os dele e os dos de depois).
-  let enganos = 0;
-  const vivos: ((typeof deHoje)[number] & { gastos: number })[] = [];
-  for (const l of deHoje) {
-    enganos += l.tentativas;
-    if (l.vivo) vivos.push({ ...l, gastos: enganos });
+    .bind(email, ENGANOS_DO_CODIGO, ENGANOS_POR_DIA)
+    .first<{ id: number; resumo: unknown; pessoa_id: number | null; tentativas: number }>();
+  if (!tentativa) {
+    // Porquê: o email fechado hoje, o código gasto, ou nenhum vivo.
+    const estado = await db
+      .prepare(
+        `SELECT
+           (SELECT coalesce(sum(tentativas), 0) FROM codigos_de_entrada
+              WHERE email = ?1 AND criado_em > unixepoch() - 86400) AS enganos,
+           (SELECT count(*) FROM codigos_de_entrada WHERE email = ?1 AND usado_em IS NULL
+              AND expira_em > unixepoch()) AS vivos`,
+      )
+      .bind(email)
+      .first<{ enganos: number; vivos: number }>();
+    if ((estado?.enganos ?? 0) >= ENGANOS_POR_DIA) recusar(429, 'codigo_bloqueado');
+    recusar(401, estado?.vivos ? 'codigo_esgotado' : 'codigo_caducado');
   }
-  if (enganos >= ENGANOS_POR_DIA) recusar(429, 'codigo_bloqueado');
-  const validos = vivos.filter((v) => v.gastos < ENGANOS_DO_CODIGO);
-  if (validos.length === 0) recusar(401, vivos.length ? 'codigo_esgotado' : 'codigo_caducado');
-  const resumo = await resumoDoCodigo(email, pedido.codigo);
-  const certo = validos.find((v) => iguais(paraBytes(v.resumo), resumo));
-  if (!certo) {
-    // No mais novo (o primeiro dos válidos): conta para ele e para todos os de antes.
-    await db
-      .prepare('UPDATE codigos_de_entrada SET tentativas = tentativas + 1 WHERE id = ?')
-      .bind(validos[0]!.id)
-      .run();
-    // O engano que gastou o último código diz logo que é preciso outro.
-    recusar(
-      401,
-      validos.every((v) => v.gastos + 1 >= ENGANOS_DO_CODIGO) ? 'codigo_esgotado' : 'codigo_errado',
-    );
-  }
+  const certo = iguais(paraBytes(tentativa.resumo), await resumoDoCodigo(email, pedido.codigo))
+    ? tentativa
+    : null;
+  // A tentativa que gastou o código diz logo que é preciso outro.
+  if (!certo)
+    recusar(401, tentativa.tentativas >= ENGANOS_DO_CODIGO ? 'codigo_esgotado' : 'codigo_errado');
   // Só um pedido fica com o código (dois ao mesmo tempo: o segundo já o encontra usado), e os outros
   // códigos deste email deixam de valer.
   const [usado] = await db.batch([

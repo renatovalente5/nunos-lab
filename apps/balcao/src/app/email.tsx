@@ -25,7 +25,13 @@ export default function EntrarComEmail() {
   const temSessao = useTemSessao();
   // Com sessão já aberta (a página recarregada na web), não há nada a fazer aqui.
   const [tinhaSessao] = useState(temSessao);
-  const [forma] = useState(formaPorLigar);
+  const [forma, setForma] = useState(formaPorLigar);
+  // Sair deste ecrã esquece a ligação (quem voltar a entrar pode já ser outra pessoa).
+  useEffect(() => () => largarFormaPorLigar(), []);
+  const naoLigar = () => {
+    largarFormaPorLigar();
+    setForma(null);
+  };
   const [fase, setFase] = useState<'email' | 'codigo'>('email');
   const [email, setEmail] = useState('');
   const [codigo, setCodigo] = useState('');
@@ -172,9 +178,13 @@ export default function EntrarComEmail() {
             erro={textoDoErro}
           />
           {forma && (
-            <T v="legenda" style={{ color: cor.texto2, marginLeft: 4 }}>
-              {t.email.ficaLigada(forma.tipo)}
-            </T>
+            // QUAL conta fica ligada, e como não a ligar: num telemóvel partilhado pode ser de outra pessoa.
+            <View style={{ gap: 2, marginLeft: 4, alignItems: 'flex-start' }}>
+              <T v="legenda" style={{ color: cor.texto2 }}>
+                {t.email.ficaLigada(forma.tipo, forma.conta)}
+              </T>
+              <Ligacao nome={t.email.naoLigar} onPress={naoLigar} />
+            </View>
           )}
           <Botao nome={t.email.enviarCodigo} onPress={() => void enviar()} ocupado={ocupado} />
         </View>

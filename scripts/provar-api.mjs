@@ -2073,18 +2073,22 @@ await passo(
 );
 
 await passo(
-  'código por email: o mais antigo ainda vale, dez minutos e já não; cinco por hora, iguais para quem não é da equipa; dez por rede',
+  'código por email: só vale o mais novo, dez minutos e já não; cinco por hora, iguais para quem não é da equipa; dez por rede',
   async () => {
     const email = 'geral@restaurante-prova.pt';
     envelhecer(email, 31);
     const primeiro = (await (await pedirCodigo(email)).json()).codigoDeEnsaio;
     envelhecer(email, 31);
     const segundo = (await (await pedirCodigo(email)).json()).codigoDeEnsaio;
-    assert.equal((await darCodigo(email, primeiro)).status, 200, 'o primeiro chegou depois');
+    // Revisão de 28 nov 2026: cada palpite testa um código só, o mais novo.
+    const antigo = await darCodigo(email, primeiro);
+    assert.equal(antigo.status, 401, 'depois de reenviar, o primeiro já não entra');
+    assert.equal((await antigo.json()).erro, 'codigo_errado');
+    assert.equal((await darCodigo(email, segundo)).status, 200, 'o mais novo entra');
     assert.equal(
       (await (await darCodigo(email, segundo)).json()).erro,
       'codigo_caducado',
-      'entrar acaba com os outros',
+      'uma vez só',
     );
     envelhecer(email, 31);
     const quinto = (await (await pedirCodigo(email)).json()).codigoDeEnsaio;
@@ -2120,9 +2124,10 @@ await passo(
     const barbeira = await pessoaDaProva('Barbeira Email', email);
     const escondida = await entrarEquipaCom('apple', 'a-escondida', null);
     assert.equal(escondida.status, 403);
-    const { erro, ligar } = await escondida.json();
+    const { erro, ligar, conta } = await escondida.json();
     assert.equal(erro, 'email_escondido');
     assert.match(ligar, /^[A-Za-z0-9_-]{43}$/);
+    assert.equal(conta, null, 'a Apple escondida não diz que conta é');
     const c1 = (await (await pedirCodigo(email)).json()).codigoDeEnsaio;
     const comLigar = await darCodigo(email, c1, { ligar });
     assert.equal(comLigar.status, 200);
@@ -2147,6 +2152,7 @@ await passo(
     assert.equal(pessoal.status, 403);
     const g = await pessoal.json();
     assert.equal(g.erro, 'sem_acesso');
+    assert.equal(g.conta, 'pessoal.prova@gmail.com', 'a app mostra qual conta fica ligada');
     envelhecer(email, 31);
     const c3 = (await (await pedirCodigo(email)).json()).codigoDeEnsaio;
     assert.equal((await darCodigo(email, c3, { ligar: g.ligar })).status, 200);
@@ -2228,12 +2234,61 @@ await passo(
       for (let i = 0; i < 5; i++) await darCodigo(teimoso, outroCodigo(certo));
       envelhecer(teimoso, 31);
     }
-    certo = (await (await pedirCodigo(teimoso)).json()).codigoDeEnsaio;
+    // Fechado: nem sai outro código (só dava «bloqueado»), e o de antes também não entra.
+    const semCodigo = await pedirCodigo(teimoso);
+    assert.equal(semCodigo.status, 429);
+    assert.equal((await semCodigo.json()).erro, 'codigo_bloqueado');
     const fechado = await darCodigo(teimoso, certo);
     assert.equal(fechado.status, 429);
     assert.equal((await fechado.json()).erro, 'codigo_bloqueado');
     await tirarDaEquipa(id);
     await tirarDaEquipa(parceiraEmail);
+  },
+);
+
+await passo(
+  'código por email: ao mesmo tempo, vinte pedidos fazem um código e vinte palpites gastam só cinco tentativas',
+  async () => {
+    // Revisão de 28 nov 2026: contava-se e gravava-se em dois passos, e uma rajada passava inteira.
+    const email = 'rajada@empresa-prova.pt';
+    const id = await pessoaDaProva('Rajada Email', email);
+    const pedidos = await Promise.all(Array.from({ length: 20 }, () => pedirCodigo(email)));
+    assert.ok(
+      pedidos.every((r) => r.status === 200),
+      'todos respondem como se tivesse saído',
+    );
+    const feitos = (await Promise.all(pedidos.map((r) => r.json()))).filter(
+      (b) => b.codigoDeEnsaio,
+    );
+    assert.equal(feitos.length, 1, 'só um pedido faz código; os outros valem esse');
+    assert.equal(
+      daBaseLocal(`SELECT count(*) AS n FROM codigos_de_entrada WHERE email = '${email}'`)[0].n,
+      1,
+    );
+    const certo = feitos[0].codigoDeEnsaio;
+    const errados = Array.from({ length: 20 }, (_, i) =>
+      String((Number(certo) + 1 + i) % 1_000_000).padStart(6, '0'),
+    );
+    const erros = await Promise.all(
+      errados.map(async (c) => (await (await darCodigo(email, c)).json()).erro),
+    );
+    assert.equal(erros.filter((e) => e === 'codigo_errado').length, 4, 'quatro enganos');
+    assert.equal(
+      erros.filter((e) => e === 'codigo_esgotado').length,
+      16,
+      'o quinto gasta-o, e os outros já nem comparam',
+    );
+    assert.equal(
+      daBaseLocal(`SELECT tentativas FROM codigos_de_entrada WHERE email = '${email}'`)[0]
+        .tentativas,
+      5,
+    );
+    assert.equal(
+      (await (await darCodigo(email, certo)).json()).erro,
+      'codigo_esgotado',
+      'nem o certo, depois disso',
+    );
+    await tirarDaEquipa(id);
   },
 );
 

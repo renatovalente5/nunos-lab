@@ -29,8 +29,12 @@ export const pt = {
     titulo: 'Entrar com email',
     oTeuEmail: 'O teu email',
     enviarCodigo: 'Enviar código',
-    ficaLigada: (tipo: 'apple' | 'google') =>
-      `No fim, a tua conta ${tipo === 'apple' ? 'Apple' : 'Google'} fica ligada.`,
+    // QUAL conta fica ligada (revisão de 28 nov 2026): num telemóvel partilhado pode ser de outra pessoa.
+    ficaLigada: (tipo: 'apple' | 'google', conta: string | null) =>
+      conta
+        ? `A conta ${tipo === 'apple' ? 'Apple' : 'Google'} ${conta} vai ficar ligada à tua.`
+        : `A conta ${tipo === 'apple' ? 'Apple' : 'Google'} que usaste agora vai ficar ligada à tua.`,
+    naoLigar: 'Não ligar',
     tituloDoCodigo: 'Escreve o código',
     enviadoPara: (email: string) => `Código enviado para ${email}.`,
     rotuloDoCodigo: 'Código de 6 algarismos',

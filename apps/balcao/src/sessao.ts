@@ -78,6 +78,8 @@ export const CHAVES_SECRETAS = [CHAVE_DA_SESSAO];
 
 export const sessao = () => ler(CHAVE_DA_SESSAO);
 export function guardarSessao(t: string | null) {
+  // Entrou ou saiu alguém: a ligação de uma Apple ou Google por ligar já não é de quem vem a seguir.
+  largarFormaPorLigar();
   escrever(CHAVE_DA_SESSAO, t);
   if (!t) {
     escrever(CHAVE_DO_EU, null);
@@ -252,12 +254,26 @@ export function useFormasDeEntrar() {
 
 /**
  * A Apple ou a Google que não deu com ninguém da equipa: a recusa trouxe uma ligação, que segue com o
- * código do email da equipa e liga essa forma à pessoa. Só na memória, e por menos tempo do que a API a
- * guarda (15 minutos).
+ * código do email da equipa e liga essa forma à pessoa. Com ela vem o email dessa conta, quando a API o
+ * sabe, para o ecrã do email dizer QUAL conta fica ligada.
+ *
+ * Só na memória, e só 3 minutos: o tempo de ir do aviso ao ecrã do email (a API guarda-a 15). Esquece-se
+ * em qualquer entrada ou saída, numa tentativa nova com a Apple ou a Google e ao sair do ecrã do email. Num
+ * telemóvel partilhado, a de outra pessoa ficava ligada a quem entrasse a seguir com email (revisão de 28
+ * nov 2026).
  */
-let porLigar: { ligar: string; tipo: 'apple' | 'google'; ate: number } | null = null;
-export function guardarFormaPorLigar(ligar: string, tipo: 'apple' | 'google') {
-  porLigar = { ligar, tipo, ate: Date.now() + 14 * 60_000 };
+let porLigar: {
+  ligar: string;
+  tipo: 'apple' | 'google';
+  conta: string | null;
+  ate: number;
+} | null = null;
+export function guardarFormaPorLigar(
+  ligar: string,
+  tipo: 'apple' | 'google',
+  conta: string | null,
+) {
+  porLigar = { ligar, tipo, conta, ate: Date.now() + 3 * 60_000 };
 }
 export const formaPorLigar = () => (porLigar && porLigar.ate > Date.now() ? porLigar : null);
 export function largarFormaPorLigar() {

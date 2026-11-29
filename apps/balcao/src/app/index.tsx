@@ -9,6 +9,7 @@ import {
   contarApple,
   guardarFormaPorLigar,
   guardarSessao,
+  largarFormaPorLigar,
   mensagemDe,
   pedir,
   useCasa,
@@ -241,12 +242,19 @@ function Entrar() {
   const [erro, setErro] = useState<unknown>(null);
   const correr = async (forma: 'apple' | 'google', f: () => Promise<{ sessao: string }>) => {
     setErro(null);
+    // Uma tentativa nova esquece a ligação da anterior (pode ter sido de outra pessoa).
+    largarFormaPorLigar();
     try {
       guardarSessao((await f()).sessao);
     } catch (e) {
-      // A Apple ou a Google sem ninguém da equipa: a ligação segue com o código do email da equipa.
+      // A Apple ou a Google sem ninguém da equipa: a ligação segue com o código do email da equipa, com o
+      // email dessa conta (quando a API o sabe) para o ecrã do email dizer qual fica ligada.
       if (e instanceof ErroDaBalcao && typeof e.dados.ligar === 'string')
-        guardarFormaPorLigar(e.dados.ligar, forma);
+        guardarFormaPorLigar(
+          e.dados.ligar,
+          forma,
+          typeof e.dados.conta === 'string' ? e.dados.conta : null,
+        );
       setErro(e);
     }
   };

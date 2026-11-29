@@ -26,8 +26,11 @@ export const en: Textos = {
     titulo: 'Sign in with email',
     oTeuEmail: 'Your email',
     enviarCodigo: 'Send code',
-    ficaLigada: (tipo: 'apple' | 'google') =>
-      `Your ${tipo === 'apple' ? 'Apple' : 'Google'} account will be linked at the end.`,
+    ficaLigada: (tipo: 'apple' | 'google', conta: string | null) =>
+      conta
+        ? `The ${tipo === 'apple' ? 'Apple' : 'Google'} account ${conta} will be linked to yours.`
+        : `The ${tipo === 'apple' ? 'Apple' : 'Google'} account you just used will be linked to yours.`,
+    naoLigar: 'Don’t link',
     tituloDoCodigo: 'Enter the code',
     enviadoPara: (email: string) => `Code sent to ${email}.`,
     rotuloDoCodigo: '6-digit code',
