@@ -177,7 +177,7 @@ export const en: typeof pt = {
     meioEntregue: (recompensa) => `Mid-card reward redeemed · ${recompensa}`,
   },
   apagar: {
-    pergunta: (nome) => (nome ? `Delete ${nome}'s account?` : 'Delete this client’s account?'),
+    pergunta: (nome) => (nome ? `Delete ${nome}’s account?` : 'Delete this client’s account?'),
     texto:
       'They lose their card, stamps and rewards. If they sign in to the app again, they start from zero. Stamps already given still count in the Summary, without a name. This can’t be undone.',
     accao: 'Delete',

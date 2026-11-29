@@ -187,7 +187,7 @@ export const en: Textos = {
     movimento: {
       convidado: (quem) => (quem ? `Invite from ${quem}` : 'Invite'),
       convite: (quem) => `${quem ?? 'A friend'} visited`,
-      uso: (loja) => (loja ? `Used in ${loja}` : 'Used at the barbershop'),
+      uso: (loja) => (loja ? `Used at ${loja}` : 'Used at the barbershop'),
       acerto: 'Adjustment',
     },
     foiAnulado: (frase) => `Cancelled: ${frase}`,

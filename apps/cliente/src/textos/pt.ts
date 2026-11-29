@@ -331,7 +331,7 @@ export const pt = {
       'Para carimbar pelo QR, a app precisa de saber que estás na barbearia. Dá a localização nas Definições, ou pede ao barbeiro para ler o teu cartão.',
     longe_do_balcao: 'Parece que não estás na barbearia: o QR só carimba lá.',
     localizacao_aproximada:
-      'A app só tem a localização aproximada: liga a «Localização exacta» nas Definições e tenta outra vez.',
+      'A app só tem a localização aproximada: liga a «Localização exata» nas Definições e tenta outra vez.',
     localizacao_imprecisa:
       'O telemóvel não está a conseguir uma localização precisa. Chega-te à porta e tenta outra vez.',
     qr_anulado_hoje: 'O carimbo de hoje foi anulado na barbearia. Fala com o barbeiro.',

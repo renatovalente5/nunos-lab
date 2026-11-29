@@ -239,7 +239,7 @@ export const pt = {
     apple_desligado: 'Entrar com a Apple ainda não está disponível.',
     sem_acesso: 'Esta conta não está na equipa. Pede ao Nuno para a juntar.',
     email_escondido:
-      'A Apple escondeu o teu email, e é por ele que a equipa te conhece. Entra com o Google, ou deixa de usar «Iniciar sessão com a Apple» nesta app nas Definições e volta a entrar escolhendo «Partilhar o meu email».',
+      'A Apple escondeu o teu email, e é por ele que a equipa te conhece. Entra com o Google, ou deixa de usar «Iniciar sessão com a Apple» nesta app nas Definições e volta a entrar escolhendo «Partilhar o meu e-mail».',
     muitas_tentativas: 'Demasiadas tentativas. Espera um minuto.',
     email_desligado: 'Entrar com email ainda não está disponível.',
     email_invalido: 'Esse email não parece certo.',

@@ -132,7 +132,7 @@ export const en: typeof pt = {
       'The printed QR will stop giving stamps. Print the new one and swap it on the counter.',
     desligarPergunta: 'Switch off the QR?',
     desligarTexto:
-      'The printed QR will stop giving stamps. Stamps are then given only in the partners app.',
+      'The printed QR will stop giving stamps. Stamps are then given only in the partner app.',
     rotulo: (loja) => `${loja} counter QR`,
     carimbaAqui: 'Carimba aqui',
     comoLer: 'Abre a app do Nuno’s Lab › Cartão › Ler o QR do balcão',

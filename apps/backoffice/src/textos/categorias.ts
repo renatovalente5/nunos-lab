@@ -13,7 +13,7 @@ export const pt = {
   guardado: 'Guardado',
   apagarPergunta: (nome: string) => `Apagar «${nome}»?`,
   ficamSemCategoria: (n: number) =>
-    `${plural(n, 'parceiro fica', 'parceiros ficam')} sem categoria (continuam na app).`,
+    `${plural(n, 'parceiro fica', 'parceiros ficam')} sem categoria (${n === 1 ? 'continua' : 'continuam'} na app).`,
   nenhumParceiro: 'Nenhum parceiro a usa.',
   apagar: 'Apagar',
   apagada: 'Categoria apagada',

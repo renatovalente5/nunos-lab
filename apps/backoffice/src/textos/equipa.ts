@@ -102,7 +102,7 @@ export const en: typeof pt = {
   email: 'Email',
   exemploDeEmail: 'name@gmail.com',
   ajudaDoEmail:
-    'They sign in to the partner app with this email: with a code sent to it, or with its Google or Apple account.',
+    'They sign in to the partner app with this email: with a code sent to it, or with their Google or Apple account.',
   papel: 'Role',
   casa: 'Barbershop',
   activo: 'Active',

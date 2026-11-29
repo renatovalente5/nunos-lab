@@ -95,6 +95,14 @@ test('traduzir: lista curta, cercas de código, sinais e divagações', async ()
     await traduzir(motor(() => '{"traducoes": ["up to -€300"]}').ai, [{ texto: 'até −300 €' }]),
     ['up to −€300'],
   );
+  // As libras que o modelo pôs na produção (29 nov 2026) voltam a euros; sem euros no original, nada muda.
+  assert.deepEqual(
+    await traduzir(
+      motor(() => '{"traducoes": ["£10.00 discount on a quote over £50.00", "£5 off"]}').ai,
+      [{ texto: '10€ de desconto num orçamento acima de 50€' }, { texto: '5 libras de desconto' }],
+    ),
+    ['€10.00 discount on a quote over €50.00', '£5 off'],
+  );
   assert.equal(
     await traduzir(motor(() => JSON.stringify({ traducoes: ['x'.repeat(200)] })).ai, [
       { texto: 'Olá' },

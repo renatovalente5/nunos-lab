@@ -5,7 +5,7 @@ export const pt = {
   naAppPorEstaOrdem: (n: number) => `${plural(n, 'parceiro', 'parceiros')} na app, por esta ordem`,
   novoParceiro: 'Novo parceiro',
   exemplos: (n: number) =>
-    `${plural(n, 'parceiro é de exemplo', 'parceiros são de exemplo')}, inventados para a demonstração.`,
+    `${plural(n, 'parceiro é de exemplo', 'parceiros são de exemplo')}, ${n === 1 ? 'inventado' : 'inventados'} para a demonstração.`,
   apagarOsExemplos: {
     pergunta: 'Apagar os exemplos?',
     texto:

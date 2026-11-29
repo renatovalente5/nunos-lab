@@ -28,7 +28,10 @@ export function temLetras(texto: string): boolean {
  * português não se perde num «-» antes de um número ou do euro.
  */
 function sinais(traducao: string, original: string): string {
-  const t = traducao.replace(/\u2011/g, '-');
+  let t = traducao.replace(/\u2011/g, '-');
+  // Os valores ficam em euros: o modelo chegou a pôr libras no inglês («10€ de desconto…» →
+  // «£10.00 discount…», revisão de 29 nov 2026).
+  if (original.includes('€') && !/[£$]/.test(original)) t = t.replace(/[£$]/g, '€');
   return original.includes('−') ? t.replace(/(^|[\s(])-(?=[€\d])/g, '$1−') : t;
 }
 
