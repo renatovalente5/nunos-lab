@@ -147,7 +147,7 @@ await passo('a app recebe os parceiros com promoções na app', async () => {
   assert.equal(motor.horario, 'Seg a sex · 9h–19h\nSáb · 9h–13h');
   assert.equal(motor.horarioSemana.length, 2);
   assert.ok(dados.parceiros.every((p) => p.exemplo));
-  assert.equal(dados.barbearia.lojas.length, 3);
+  assert.equal(dados.barbearia.lojas.length, 2);
   assert.ok(
     !dados.categorias.some((k) => k.nome === 'Beleza'),
     'categoria sem parceiros fica de fora',
@@ -327,8 +327,8 @@ await passo('criar um parceiro, com contactos arrumados', async () => {
       nome: 'Parceiro de Prova',
       categoriaId: 1,
       // Como o backoffice de antes de 8 nov, que mandava a casa: ignora-se.
-      lojaId: 3,
-      localidade: 'Aveiro',
+      lojaId: 2,
+      localidade: 'Santa Maria da Feira',
       morada: 'Rua da Prova, 1',
       telefone: ' 912  345 678',
       instagram: 'https://instagram.com/prova.pt/',
@@ -354,7 +354,7 @@ await passo('criar um parceiro, com contactos arrumados', async () => {
   const antigo = await pedir(`/api/bo/parceiros/${parceiro}`, {
     method: 'PATCH',
     token,
-    body: json({ localidade: 'Aveiro', lojaId: 999 }),
+    body: json({ localidade: 'Santa Maria da Feira', lojaId: 999 }),
   });
   assert.equal(antigo.status, 200, 'a casa de um backoffice antigo ignora-se');
 });
@@ -527,7 +527,7 @@ await passo('o resumo conta as contagens e o que precisa de atenção', async ()
   assert.ok(r.totais.parceiros >= 1);
   assert.ok(r.semPromocoes.some((p) => p.id === parceiro));
   assert.ok(r.aAcabar.some((p) => p.parceiro === 'Lavagem Onda Azul'));
-  assert.equal(r.marcacoes.length, 3);
+  assert.equal(r.marcacoes.length, 2);
 });
 
 await passo('apagar o parceiro apaga as promoções e as contagens dele', async () => {
@@ -725,7 +725,7 @@ await passo(
       nome: 'Prova Barbeiro',
       email,
       papel: 'barbeiro',
-      lojaId: 3,
+      lojaId: 2,
       parceiroId: null,
     });
     const semEmail = await pedir('/api/bo/equipa', {
@@ -744,8 +744,8 @@ await passo(
     tokenBalcao = await entrarNaBalcao('barbeiro.prova@exemplo.pt');
     const eu = await (await pedir('/api/balcao/eu', { token: tokenBalcao })).json();
     assert.equal(eu.pessoa.papel, 'barbeiro');
-    assert.equal(eu.pessoa.lojaId, 3);
-    assert.equal(eu.lojas.length, 3);
+    assert.equal(eu.pessoa.lojaId, 2);
+    assert.equal(eu.lojas.length, 2);
     assert.equal(eu.programa.objectivo, 10);
     assert.equal((await pedir('/api/balcao/eu')).status, 401);
   },
@@ -759,7 +759,7 @@ await passo('um cliente novo ao balcão, com o 1.º carimbo', async () => {
     body: json({
       nome: 'Cliente Prova',
       email: 'cliente.prova@gmail.com',
-      carimbo: { chave: 'prova-c-01', lojaId: 3 },
+      carimbo: { chave: 'prova-c-01', lojaId: 2 },
     }),
   });
   assert.equal(r.status, 200);
@@ -798,7 +798,7 @@ await passo(
   async () => {
     const pedido = (corpo) =>
       pedir('/api/balcao/carimbar', { method: 'POST', token: tokenBalcao, body: json(corpo) });
-    const aviso = await pedido({ codigo: codigoDoCliente, chave: 'prova-c-02', lojaId: 3 });
+    const aviso = await pedido({ codigo: codigoDoCliente, chave: 'prova-c-02', lojaId: 2 });
     assert.equal(aviso.status, 409);
     const j = await aviso.json();
     assert.equal(j.erro, 'limite_do_dia');
@@ -806,14 +806,14 @@ await passo(
     const r = await pedido({
       codigo: codigoDoCliente,
       chave: 'prova-c-02',
-      lojaId: 3,
+      lojaId: 2,
       confirmar: true,
     });
     assert.equal(r.status, 200);
     const feito = await r.json();
     assert.equal(feito.cartao.carimbos, 2);
     const outraVez = await (
-      await pedido({ codigo: codigoDoCliente, chave: 'prova-c-02', lojaId: 3, confirmar: true })
+      await pedido({ codigo: codigoDoCliente, chave: 'prova-c-02', lojaId: 2, confirmar: true })
     ).json();
     assert.equal(outraVez.carimboId, feito.carimboId, 'a mesma chave devolve o mesmo carimbo');
     assert.equal(outraVez.cartao.carimbos, 2);
@@ -843,7 +843,7 @@ await passo(
       lojaId: 1,
       confirmar: true,
     });
-    assert.equal(outraCasa.status, 403, 'um barbeiro de Aveiro não carimba em Nogueira');
+    assert.equal(outraCasa.status, 403, 'um barbeiro da Feira não carimba em Nogueira');
   },
 );
 
@@ -870,7 +870,7 @@ await passo(
         body: json({
           codigo: codigoDoCliente,
           chave: `prova-c-${String(i).padStart(2, '0')}`,
-          lojaId: 3,
+          lojaId: 2,
           confirmar: true,
         }),
       });
@@ -894,7 +894,7 @@ await passo(
     const usar = await pedir('/api/balcao/usar-recompensa', {
       method: 'POST',
       token: tokenBalcao,
-      body: json({ codigo: codigoDoCliente, cartaoId: ultimo.cartao.id, lojaId: 3 }),
+      body: json({ codigo: codigoDoCliente, cartaoId: ultimo.cartao.id, lojaId: 2 }),
     });
     assert.equal(usar.status, 409, 'não há nada para entregar à parte');
     assert.equal((await programa(1)).status, 200);
@@ -944,7 +944,7 @@ await passo('o resumo é só do dono', async () => {
   const resumo = await (await pedir('/api/balcao/resumo?periodo=mes', { token: tokenDono })).json();
   // Só os carimbos a sério (os dos clientes de exemplo ficam fora desde a Fase 1): os 10 da prova.
   assert.ok(resumo.carimbos >= 10 && resumo.carimbos < 100, `carimbos no mês: ${resumo.carimbos}`);
-  assert.equal(resumo.porLoja.length, 3);
+  assert.equal(resumo.porLoja.length, 2);
   assert.ok(resumo.porPessoa.some((p) => p.nome === 'Prova Barbeiro' && p.n === 10));
   assert.equal(typeof resumo.emRisco, 'number');
   const casa = await (
@@ -986,12 +986,12 @@ await passo(
     const r = await pedir('/api/eu/perfil', {
       method: 'PATCH',
       token: tokenCliente,
-      body: json({ aniversario: '02-29', lojaId: 3, nome: 'Prova C.' }),
+      body: json({ aniversario: '02-29', lojaId: 2, nome: 'Prova C.' }),
     });
     assert.equal(r.status, 200);
     const eu = await r.json();
     assert.equal(eu.aniversario, '02-29');
-    assert.equal(eu.lojaId, 3);
+    assert.equal(eu.lojaId, 2);
     assert.equal(eu.nome, 'Prova C.');
     assert.equal(
       (
@@ -1061,7 +1061,7 @@ await passo(
     );
     assert.ok(doZip(bytes, 'signature').length > 1000, 'tem assinatura');
     assert.ok(doZip(bytes, 'icon.png') && doZip(bytes, 'logo@2x.png'), 'tem as imagens');
-    assert.equal(passe.locations.length, 3);
+    assert.equal(passe.locations.length, 2);
     // A ligação assinada com outra assinatura não serve; caducada também não.
     assert.equal((await fetch(url.replace(/s=[0-9a-f]+/, 's=' + '0'.repeat(32)))).status, 403);
     assert.equal((await fetch(url.replace(/a=\d+/, 'a=1'))).status, 410);
@@ -1137,7 +1137,7 @@ await passo(
     const c = await pedir('/api/balcao/carimbar', {
       method: 'POST',
       token: tokenDono,
-      body: json({ codigo: codigoDoCliente, chave: 'prova-wallet-01', lojaId: 3, confirmar: true }),
+      body: json({ codigo: codigoDoCliente, chave: 'prova-wallet-01', lojaId: 2, confirmar: true }),
     });
     assert.equal(c.status, 200);
     await new Promise((r) => setTimeout(r, 600));
@@ -1386,7 +1386,7 @@ await passo(
     assert.equal(pp.total, 2);
     assert.equal(pp.limiteTotal, 2);
     assert.ok(m.parcerias.semValidacoes.length >= 1);
-    assert.equal(m.parcerias.porCasa.length, 3);
+    assert.equal(m.parcerias.porCasa.length, 2);
     const promo = await (await pedir(`/api/bo/promocoes/${promocaoValidavel}`, { token })).json();
     assert.equal(promo.validacoes, 2);
     assert.equal(promo.limiteTotal, 2);
@@ -1457,7 +1457,7 @@ await passo(
       const c = await pedir('/api/balcao/carimbar', {
         method: 'POST',
         token: tokenDono,
-        body: json({ codigo: codigoDoCliente, chave, lojaId: 3, confirmar: true }),
+        body: json({ codigo: codigoDoCliente, chave, lojaId: 2, confirmar: true }),
       });
       assert.equal(c.status, 200);
       assert.equal((await c.json()).cupao, null, 'carimbar não dá cupão');
@@ -1632,7 +1632,7 @@ await passo('o backoffice vê os clientes, a ficha, o CSV e as métricas', async
   assert.equal(csv.status, 200);
   assert.match(csv.headers.get('content-type'), /text\/csv/);
   assert.ok((await csv.text()).includes('Prova C.'));
-  const m = await (await pedir('/api/bo/metricas?lojaId=3', { token })).json();
+  const m = await (await pedir('/api/bo/metricas?lojaId=2', { token })).json();
   assert.equal(m.porDia.length, 30);
   assert.equal(m.mapaDeCalor.length, 7);
   assert.equal(m.mapaDeCalor[0].length, 24);
@@ -1667,7 +1667,7 @@ await passo('apagar a conta deixa os carimbos sem dono, e a pessoa fora das list
   );
   const lista = await (await pedir('/api/bo/clientes', { token })).json();
   assert.ok(!lista.some((k) => k.codigo === codigoDoCliente));
-  const m = await (await pedir('/api/bo/metricas?lojaId=3', { token })).json();
+  const m = await (await pedir('/api/bo/metricas?lojaId=2', { token })).json();
   assert.ok(m.totais.carimbos >= 10, 'os carimbos continuam a contar');
   const apagado = await pedir('/api/eu/entrar/teste', {
     method: 'POST',
@@ -3103,10 +3103,10 @@ await passo(
       body: json({
         nome: 'Parceiro do Cupão',
         categoriaId: 1,
-        localidade: 'Aveiro',
+        localidade: 'Santa Maria da Feira',
         morada: '',
-        lat: 40.6457766,
-        lng: -8.6408181,
+        lat: 40.9205238,
+        lng: -8.5436217,
         telefone: '',
         instagram: '',
         site: '',
@@ -3120,7 +3120,7 @@ await passo(
     assert.equal(novo.status, 201);
     const pid = (await novo.json()).id;
     const lido = (await (await pedir(`/api/bo/parceiros/${pid}`, { token })).json()).parceiro;
-    assert.deepEqual([lido.lat, lido.lng], [40.6457766, -8.6408181]);
+    assert.deepEqual([lido.lat, lido.lng], [40.9205238, -8.5436217]);
     const vantagem = await pedir('/api/bo/promocoes', {
       method: 'POST',
       token,
@@ -3145,7 +3145,7 @@ await passo(
     const textoDaApp = await (await pedir('/api/app')).text();
     assert.ok(!textoDaApp.includes('PROVA15'), 'o código não vai na lista pública');
     const naApp = JSON.parse(textoDaApp).parceiros.find((p) => p.id === pid);
-    assert.deepEqual([naApp.lat, naApp.lng], [40.6457766, -8.6408181]);
+    assert.deepEqual([naApp.lat, naApp.lng], [40.9205238, -8.5436217]);
     assert.equal(naApp.promocoes.find((v) => v.id === vid).temCupao, true);
 
     // Quem cortou agora (o 1.º carimbo ao balcão, com o email) vê o código no «eu».
@@ -3599,7 +3599,7 @@ await passo(
         nome: 'Barbeiro Saldo',
         email: 'barbeiro.saldo@exemplo.pt',
         papel: 'barbeiro',
-        lojaId: 3,
+        lojaId: 2,
         parceiroId: null,
       }),
     });
@@ -3611,13 +3611,13 @@ await passo(
     assert.equal((await saldoProva.aceitar(b, await saldoProva.codigo(a))).status, 200);
     assert.equal(await saldoProva.saldo(b), 100, 'as boas-vindas');
     // As boas-vindas usam-se com o primeiro corte: antes, nada (contas feitas só para aceitar convites).
-    const cedo = await saldoProva.usar(b, 100, barbeiro, { lojaId: 3 });
+    const cedo = await saldoProva.usar(b, 100, barbeiro, { lojaId: 2 });
     assert.equal(cedo.status, 409);
     assert.equal((await cedo.json()).erro, 'saldo_antes_do_corte');
     // Ao balcão: carimba e usa o saldo; depois anula o carimbo (um engano).
-    const c1 = await saldoProva.carimbar(b, barbeiro, 3);
+    const c1 = await saldoProva.carimbar(b, barbeiro, 2);
     assert.equal(await saldoProva.saldo(a), 100);
-    const usado = await saldoProva.usar(b, 100, barbeiro, { lojaId: 3 });
+    const usado = await saldoProva.usar(b, 100, barbeiro, { lojaId: 2 });
     assert.equal(usado.status, 200);
     const uso = (await usado.json()).saldo.usadoHoje;
     assert.equal(uso.podeAnular, true);
@@ -3647,7 +3647,7 @@ await passo(
     assert.equal((await saldoProva.anularUso(uso.movimentoId, dono)).status, 409);
     assert.equal(await saldoProva.saldo(b), 300);
     // Passados 10 minutos, quem usou já não anula (o dono sim): o uso «envelhece» na base local.
-    const tarde = await (await saldoProva.usar(b, 100, barbeiro, { lojaId: 3 })).json();
+    const tarde = await (await saldoProva.usar(b, 100, barbeiro, { lojaId: 2 })).json();
     const id = tarde.saldo.usadoHoje.movimentoId;
     daBaseLocal(`UPDATE movimentos_de_saldo SET criado_em = criado_em - 660 WHERE id = ${id}`);
     assert.equal((await saldoProva.ficha(b, barbeiro)).saldo.usadoHoje.podeAnular, false);
@@ -4105,7 +4105,7 @@ await passo(
         nome: 'Barbeiro Cliente',
         email: 'prova-saldo-barbeiro-cliente@gmail.com',
         papel: 'barbeiro',
-        lojaId: 3,
+        lojaId: 2,
         parceiroId: null,
       }),
     });
@@ -4114,7 +4114,7 @@ await passo(
     await saldoProva.carimbar(proprio, dono);
     assert.equal((await saldoProva.acertar(proprio, 100)).status, 200);
     const barbeiro = await entrarNaBalcao('prova-saldo-barbeiro-cliente@gmail.com');
-    const r403 = await saldoProva.usar(proprio, 100, barbeiro, { lojaId: 3 });
+    const r403 = await saldoProva.usar(proprio, 100, barbeiro, { lojaId: 2 });
     assert.equal(r403.status, 403);
     assert.equal((await r403.json()).erro, 'proprio_cartao');
     assert.equal((await saldoProva.usar(proprio, 100, dono)).status, 200, 'outro usa');
@@ -4186,7 +4186,7 @@ await passo(
         nome: 'Barbeiro Padrinho',
         email,
         papel: 'barbeiro',
-        lojaId: 3,
+        lojaId: 2,
         parceiroId: null,
       }),
     });
@@ -4201,7 +4201,7 @@ await passo(
         token: sessao,
         body: json({ codigo: amigo.codigo, chave: chaveNova(), lojaId, confirmar: true }),
       });
-    const proprio = await carimbarComo(barbeiro, 3);
+    const proprio = await carimbarComo(barbeiro, 2);
     assert.equal(proprio.status, 403);
     assert.equal((await proprio.json()).erro, 'convidado_proprio');
     assert.equal(await saldoProva.saldo(dele), 0);
@@ -4209,7 +4209,7 @@ await passo(
     const dono = await entrarNaBalcao('dono.prova@gmail.com');
     assert.equal((await carimbarComo(dono, lojaDaProva)).status, 200);
     assert.equal(await saldoProva.saldo(dele), 100);
-    assert.equal((await carimbarComo(barbeiro, 3)).status, 200);
+    assert.equal((await carimbarComo(barbeiro, 2)).status, 200);
   },
 );
 
@@ -4258,23 +4258,23 @@ await passo(
     daBaseLocal(
       `UPDATE carimbos SET dia = '2026-01-01', criado_em = criado_em - 86400 * 300 WHERE cliente_id = ${x.id}`,
     );
-    const semCorte = await saldoProva.usar(x, 100, barbeiro, { lojaId: 3 });
+    const semCorte = await saldoProva.usar(x, 100, barbeiro, { lojaId: 2 });
     assert.equal(semCorte.status, 409);
     assert.equal((await semCorte.json()).erro, 'saldo_sem_corte_hoje');
     assert.equal((await saldoProva.usar(x, 100, dono)).status, 200, 'o dono sim');
     // Sem o cartão lido (escrito, procurado, «tenho cartão»), só o dono.
-    await saldoProva.carimbar(x, barbeiro, 3);
-    const semLer = await saldoProva.usar(x, 100, barbeiro, { lojaId: 3, semLeitura: true });
+    await saldoProva.carimbar(x, barbeiro, 2);
+    const semLer = await saldoProva.usar(x, 100, barbeiro, { lojaId: 2, semLeitura: true });
     assert.equal(semLer.status, 403);
     assert.equal((await semLer.json()).erro, 'saldo_so_com_cartao');
     assert.equal((await saldoProva.usar(x, 100, dono, { semLeitura: true })).status, 200);
     // Lido e com o corte de hoje: a equipa usa.
-    const usado = await (await saldoProva.usar(x, 100, barbeiro, { lojaId: 3 })).json();
+    const usado = await (await saldoProva.usar(x, 100, barbeiro, { lojaId: 2 })).json();
     // A chave de um uso anulado não o repete como feito.
     const chave = chaveNova();
-    const comChave = await (await saldoProva.usar(x, 100, barbeiro, { lojaId: 3, chave })).json();
+    const comChave = await (await saldoProva.usar(x, 100, barbeiro, { lojaId: 2, chave })).json();
     assert.equal((await saldoProva.anularUso(comChave.usoFeito.movimentoId, barbeiro)).status, 204);
-    const outraVez = await saldoProva.usar(x, 100, barbeiro, { lojaId: 3, chave });
+    const outraVez = await saldoProva.usar(x, 100, barbeiro, { lojaId: 2, chave });
     assert.equal(outraVez.status, 409);
     assert.equal((await outraVez.json()).erro, 'uso_anulado');
     // Um uso de ontem já não se anula ao balcão, nem pelo dono (acerta-se no backoffice).
@@ -4286,12 +4286,12 @@ await passo(
     assert.equal((await ontem.json()).erro, 'uso_de_outro_dia');
     // «Carimbar na mesma»: a equipa, um a mais por dia (já tem um hoje: o segundo passa, o terceiro não).
     const y = await saldoProva.cliente('Cliente Cheio');
-    await saldoProva.carimbar(y, barbeiro, 3);
-    await saldoProva.carimbar(y, barbeiro, 3);
+    await saldoProva.carimbar(y, barbeiro, 2);
+    await saldoProva.carimbar(y, barbeiro, 2);
     const terceiro = await pedir('/api/balcao/carimbar', {
       method: 'POST',
       token: barbeiro,
-      body: json({ codigo: y.codigo, chave: chaveNova(), lojaId: 3, confirmar: true }),
+      body: json({ codigo: y.codigo, chave: chaveNova(), lojaId: 2, confirmar: true }),
     });
     assert.equal(terceiro.status, 409);
     assert.equal((await terceiro.json()).erro, 'limite_do_dia_maximo');
@@ -4310,7 +4310,7 @@ await passo(
         nome: 'Barbeiro Escondido',
         email,
         papel: 'barbeiro',
-        lojaId: 3,
+        lojaId: 2,
         parceiroId: null,
       }),
     });
@@ -4334,7 +4334,7 @@ await passo(
     const proprio = await pedir('/api/balcao/carimbar', {
       method: 'POST',
       token: barbeiro,
-      body: json({ codigo, chave: chaveNova(), lojaId: 3 }),
+      body: json({ codigo, chave: chaveNova(), lojaId: 2 }),
     });
     assert.equal(proprio.status, 403);
     assert.equal((await proprio.json()).erro, 'proprio_cartao');

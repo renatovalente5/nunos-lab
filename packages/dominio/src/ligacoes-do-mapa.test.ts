@@ -29,27 +29,27 @@ test('coordenadas coladas como o Google Maps as dá (10 nov 2026)', () => {
   });
   // As ligações curtas não trazem as coordenadas; nem o resto serve.
   assert.equal(lerCoordenadas('https://maps.app.goo.gl/AbC123'), null);
-  assert.equal(lerCoordenadas('Rua de Viseu, 128'), null);
+  assert.equal(lerCoordenadas('Rua das Flores, 128'), null);
   assert.equal(lerCoordenadas('91, 8'), null);
   assert.equal(lerCoordenadas('40.8, 181'), null);
 });
 
 test('o «Ir» vai ao ponto exato quando há coordenadas, e procura pelo nome quando não há', () => {
-  const sem = ligacoesDosMapas('Rua de Viseu, 128, Aveiro', 'Seek Clinic');
+  const sem = ligacoesDosMapas('Rua das Flores, 128, Santa Maria da Feira', 'Seek Clinic');
   assert.equal(
     sem.google,
-    'https://www.google.com/maps/search/?api=1&query=Seek%20Clinic%2C%20Rua%20de%20Viseu%2C%20128%2C%20Aveiro',
+    'https://www.google.com/maps/search/?api=1&query=Seek%20Clinic%2C%20Rua%20das%20Flores%2C%20128%2C%20Santa%20Maria%20da%20Feira',
   );
-  const com = ligacoesDosMapas('Rua de Viseu, 128, Aveiro', 'Seek Clinic', {
-    lat: 40.6457766,
-    lng: -8.6408181,
+  const com = ligacoesDosMapas('Rua das Flores, 128, Santa Maria da Feira', 'Seek Clinic', {
+    lat: 40.9205238,
+    lng: -8.5436217,
   });
   assert.equal(
     com.google,
-    'https://www.google.com/maps/search/?api=1&query=40.6457766%2C-8.6408181',
+    'https://www.google.com/maps/search/?api=1&query=40.9205238%2C-8.5436217',
   );
-  assert.equal(com.apple, 'https://maps.apple.com/?ll=40.6457766,-8.6408181&q=Seek%20Clinic');
-  assert.equal(com.waze, 'https://waze.com/ul?ll=40.6457766,-8.6408181&navigate=yes');
+  assert.equal(com.apple, 'https://maps.apple.com/?ll=40.9205238,-8.5436217&q=Seek%20Clinic');
+  assert.equal(com.waze, 'https://waze.com/ul?ll=40.9205238,-8.5436217&navigate=yes');
   // Sem nome (os parceiros de exemplo), o pino da Apple leva a morada.
   assert.equal(
     ligacoesDosMapas('Rua X', '', { lat: 1, lng: 2 }).apple,

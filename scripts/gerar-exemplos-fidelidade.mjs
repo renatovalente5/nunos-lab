@@ -38,8 +38,8 @@ const diaDe = (t) => formatoDoDia.format(new Date(t * 1000));
 const semanaDe = (t) => formatoDaSemana.format(new Date(t * 1000));
 
 const EQUIPA = [
-  { id: 901, nome: 'Rui (exemplo)', loja: 3 },
-  { id: 902, nome: 'Tiago (exemplo)', loja: 3 },
+  { id: 901, nome: 'Rui (exemplo)', loja: 2 },
+  { id: 902, nome: 'Tiago (exemplo)', loja: 1 },
   { id: 903, nome: 'Pedro (exemplo)', loja: 2 },
   { id: 904, nome: 'Miguel (exemplo)', loja: 1 },
 ];
@@ -158,7 +158,7 @@ NOMES.forEach((nome, i) => {
   const perfil = acaso();
   const tipo =
     perfil < 0.4 ? 'fiel' : perfil < 0.7 ? 'regular' : perfil < 0.85 ? 'novo' : 'perdido';
-  const casa = escolher([3, 3, 3, 2, 2, 1]);
+  const casa = escolher([2, 2, 2, 1, 1, 1]);
   const barbeiro = escolher(EQUIPA.filter((e) => e.loja === casa));
   const intervalo = tipo === 'fiel' ? [21, 35] : tipo === 'regular' ? [35, 60] : [28, 45];
   const inicio =
@@ -251,7 +251,7 @@ NOMES.forEach((nome, i) => {
   cartoes.push(cartao);
   let recompensaPorUsar = null;
   visitas.forEach((quando, k) => {
-    const loja = acaso() < 0.8 ? casa : escolher([1, 2, 3]);
+    const loja = acaso() < 0.8 ? casa : escolher([1, 2]);
     const pessoa = loja === casa ? barbeiro : escolher(EQUIPA.filter((e) => e.loja === loja));
     const servico = escolher([1, 1, 1, 3, 3, 2]);
     if (recompensaPorUsar && acaso() < 0.7) {

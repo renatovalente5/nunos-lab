@@ -20,9 +20,7 @@ INSERT INTO lojas (id, nome, morada, telefone, marcar, ordem, lat, lng) VALUES
   (1, 'Nogueira do Cravo', 'Avenida dos Descobrimentos, 912, 3700-766 Nogueira do Cravo', '',
    'https://www.fresha.com/pt/a/nunos-lab-nogueira-do-cravo-nogueira-do-cravo-avenida-dos-descobrimentos-n912-3700-766-j20blx7u/all-offer?multi=true&menu=true', 1, 40.8849677, -8.4551624),
   (2, 'Santa Maria da Feira', 'Avenida 25 de Abril, Santa Maria da Feira', '',
-   'https://www.fresha.com/pt/a/nunos-lab-santa-maria-da-feira-santa-maria-da-feira-avenida-25-de-abril-eeyb97nf/all-offer?multi=true&menu=true', 2, 40.9272211, -8.545357),
-  (3, 'Aveiro', 'Rua de Viseu, 128, Aveiro', '',
-   'https://www.fresha.com/pt/a/nunos-lab-aveiro-aveiro-rua-de-viseu-128-nxl4odg8/all-offer?multi=true&menu=true', 3, 40.6457766, -8.6408181);
+   'https://www.fresha.com/pt/a/nunos-lab-santa-maria-da-feira-santa-maria-da-feira-avenida-25-de-abril-eeyb97nf/all-offer?multi=true&menu=true', 2, 40.9272211, -8.545357);
 
 INSERT INTO definicoes (chave, valor) VALUES
   ('instagram', 'nunoslab'),
@@ -43,9 +41,9 @@ INSERT INTO parceiros (id, nome, categoria_id, localidade, morada, horario_seman
    '[{"dias":[1,2,3,4,5,6,7],"horas":[["07:00","22:00"]]}]', 'Musculação, aulas de grupo e treino personalizado.', '#2456B8', 1, 4),
   (5, 'Café Grão Fino', 2, 'Nogueira do Cravo', 'Nogueira do Cravo, Oliveira de Azeméis',
    '[{"dias":[1,2,3,4,5,6,7],"horas":[["07:00","20:00"]]}]', 'Café de especialidade e pastelaria da casa.', '#5C544C', 1, 5),
-  (6, 'Lavagem Onda Azul', 3, 'Aveiro', 'Aveiro',
+  (6, 'Lavagem Onda Azul', 3, 'Santa Maria da Feira', 'Santa Maria da Feira',
    '[{"dias":[1,2,3,4,5,6],"horas":[["08:30","19:30"]]}]', 'Lavagem à mão, por dentro e por fora.', '#0F6E80', 1, 6),
-  (7, 'Ótica Lume', 5, 'Aveiro', 'Aveiro',
+  (7, 'Ótica Lume', 5, 'Santa Maria da Feira', 'Santa Maria da Feira',
    '[{"dias":[1,2,3,4,5,6],"horas":[["10:00","19:00"]]}]', 'Exames de visão, óculos e lentes de contacto.', '#6D3FC0', 1, 7),
   (8, 'Gelataria Neve Doce', 1, 'Santa Maria da Feira', 'Santa Maria da Feira',
    '[{"dias":[1,2,3,4,5,6,7],"horas":[["13:00","23:00"]]}]', 'Gelado artesanal feito todos os dias.', '#9D2B6B', 1, 8);
@@ -79,4 +77,3 @@ UPDATE promocoes SET ordem = (
 -- A casa de cada parceiro de exemplo, pela zona.
 UPDATE parceiros SET loja_id = 1 WHERE exemplo = 1 AND localidade IN ('Nogueira do Cravo', 'Oliveira de Azeméis');
 UPDATE parceiros SET loja_id = 2 WHERE exemplo = 1 AND localidade = 'Santa Maria da Feira';
-UPDATE parceiros SET loja_id = 3 WHERE exemplo = 1 AND localidade = 'Aveiro';

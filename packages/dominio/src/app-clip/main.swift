@@ -65,7 +65,7 @@ confere(semNada?.valorConvidado, 0, "convite sem valor")
 let dados = ler(Dados.self, #"""
 {"hoje":"2026-11-25","barbearia":{"instagram":"","lojas":[
  {"id":1,"nome":"Nogueira do Cravo","morada":"Avenida dos Descobrimentos, 912","telefone":"","marcar":"https://www.fresha.com/pt/a/x?multi=true&menu=true","ordem":1,"lat":40.8840641,"lng":-8.4517073},
- {"id":2,"nome":"Casa sem sítio","morada":"Rua de Viseu, 128, Aveiro","marcar":"wa.me/351912345678","lat":null,"lng":null},
+ {"id":2,"nome":"Casa sem sítio","morada":"Rua das Flores, 128, Santa Maria da Feira","marcar":"wa.me/351912345678","lat":null,"lng":null},
  {"nome":"Sem id"},
  {"id":4,"nome":"Só o nome"}
 ]},"parceiros":[]}
@@ -80,7 +80,7 @@ if lojas.count == 3 {
     confere(mapa?.queryItems?.first { $0.name == "q" }?.value, "Nogueira do Cravo", "mapa: nome")
     confere(lojas[1].ligacaoDeMarcar?.absoluteString, "https://wa.me/351912345678", "marcar sem https")
     let pelaMorada = lojas[1].ligacaoDoMapa.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
-    confere(pelaMorada?.queryItems?.first { $0.name == "q" }?.value, "Casa sem sítio, Rua de Viseu, 128, Aveiro", "mapa pela morada")
+    confere(pelaMorada?.queryItems?.first { $0.name == "q" }?.value, "Casa sem sítio, Rua das Flores, 128, Santa Maria da Feira", "mapa pela morada")
     confere(lojas[2].morada, "", "sem morada")
     confere(lojas[2].ligacaoDeMarcar, nil, "sem marcação: sem «Marcar»")
     confere(lojas[2].ligacaoDoMapa, nil, "sem morada nem sítio: sem «Ir»")

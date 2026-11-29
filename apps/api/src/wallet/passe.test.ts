@@ -12,11 +12,10 @@ const cartao: CartaoDoPasse = {
   recompensa: 'Corte grátis',
   porUsar: 0,
   cortes: 12,
-  ultima: { quando: 1761700000, loja: 'Aveiro', pessoa: 'Nuno' },
+  ultima: { quando: 1761700000, loja: 'Santa Maria da Feira', pessoa: 'Nuno' },
   lojas: [
     { nome: 'Nogueira do Cravo', telefone: '910 000 000', lat: 40.9, lng: -8.5 },
     { nome: 'Santa Maria da Feira', telefone: '', lat: null, lng: null },
-    { nome: 'Aveiro', telefone: '', lat: 40.6, lng: -8.6 },
   ],
   site: 'https://nunoslab.pt',
   instagram: 'nunoslab',
@@ -77,7 +76,7 @@ test('as costas levam o contacto de quem emite, as casas e a privacidade', () =>
   const costas = Object.fromEntries(p.storeCard.backFields.map((f) => [f.key, f.value]));
   assert.equal(costas.contacto, 'WhatsApp +351 910 000 000\nNogueira do Cravo: 910 000 000');
   assert.equal(costas.como, 'Um carimbo por corte. Ao 10.º, corte grátis.');
-  assert.equal(costas.casas, 'Nogueira do Cravo · Santa Maria da Feira · Aveiro');
+  assert.equal(costas.casas, 'Nogueira do Cravo · Santa Maria da Feira');
   assert.equal(costas.privacidade, 'https://app.local/nunos-lab/privacidade/');
   assert.equal(p.posterGeneric.backFields[0]!.key, 'cortes');
   // Sem contacto nenhum, a linha não aparece.

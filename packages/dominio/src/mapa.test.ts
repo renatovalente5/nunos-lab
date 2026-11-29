@@ -12,10 +12,10 @@ import {
   versaoDasCasas,
 } from './mapa.ts';
 
+// As duas casas, nos sítios certos (Nogueira do Cravo e Santa Maria da Feira).
 const casas = [
-  { lat: 40.8840641, lng: -8.4517073 },
-  { lat: 41.0484371, lng: -8.4890838 },
-  { lat: 40.6457766, lng: -8.6408181 },
+  { lat: 40.8849677, lng: -8.4551624 },
+  { lat: 40.9272211, lng: -8.545357 },
 ];
 
 test('enquadrar: as casas ficam todas dentro das folgas, e a caixa toca uma delas', () => {
