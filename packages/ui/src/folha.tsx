@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   Easing,
@@ -23,6 +23,24 @@ const NATIVO = Platform.OS !== 'web';
 const CURVA = Easing.bezier(0.32, 0.72, 0, 1);
 const MS_A_ABRIR = 450;
 const MS_A_FECHAR = 300;
+/** Uma pergunta só ouve toques passado isto: tem de ser mais do que a folha leva a subir. */
+const MS_SEM_OUVIR = 600;
+
+/**
+ * Para a folha que PERGUNTA antes de um acto sem volta (apagar a conta): diz se já ouve toques.
+ *
+ * A folha sobe do fundo, e o botão que confirma pára por baixo do dedo que a abriu: dois toques
+ * seguidos em «Apagar a conta» apagavam-na sem ninguém ler a pergunta (30 dez 2026). Dá-se à
+ * `Folha` em `ouve`, para o fechar e o véu, e confere-se no botão que confirma. À vista nada
+ * muda, e o Escape e o «voltar» do Android fecham sempre.
+ */
+export function useOuveToques(aberta: boolean): () => boolean {
+  const abriuEm = useRef(0);
+  useLayoutEffect(() => {
+    if (aberta) abriuEm.current = performance.now();
+  }, [aberta]);
+  return () => performance.now() - abriuEm.current >= MS_SEM_OUVIR;
+}
 
 /**
  * Uma folha que sobe de baixo, como no iOS: um título (e, se houver, uma linha por baixo dele),
@@ -38,12 +56,15 @@ export function Folha({
   fechar,
   titulo,
   subtitulo,
+  ouve,
   children,
 }: {
   aberta: boolean;
   fechar: () => void;
   titulo: string;
   subtitulo?: string;
+  /** Só na que pergunta: enquanto der `false`, o fechar e o véu não respondem (`useOuveToques`). */
+  ouve?: () => boolean;
   children: ReactNode;
 }) {
   const t = useTextosDaUi();
@@ -70,6 +91,9 @@ export function Folha({
     setUltima({ titulo, subtitulo, children });
   }
   const mostrada = aberta ? { titulo, subtitulo, children } : ultima;
+  const fecharAoToque = () => {
+    if (!ouve || ouve()) fechar();
+  };
 
   useEffect(() => {
     if (aberta) {
@@ -131,7 +155,11 @@ export function Folha({
               { backgroundColor: 'rgba(0,0,0,0.6)', opacity: progresso },
             ]}
           >
-            <Pressable onPress={fechar} aria-label={t.fechar} style={StyleSheet.absoluteFill} />
+            <Pressable
+              onPress={fecharAoToque}
+              aria-label={t.fechar}
+              style={StyleSheet.absoluteFill}
+            />
           </Animated.View>
           <Animated.View
             role="dialog"
@@ -180,7 +208,7 @@ export function Folha({
                 )}
               </View>
               <Pressable
-                onPress={fechar}
+                onPress={fecharAoToque}
                 role="button"
                 aria-label={t.fechar}
                 style={({ pressed }) => ({

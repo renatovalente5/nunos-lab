@@ -43,6 +43,7 @@ import {
   T,
   cor,
   useLingua,
+  useOuveToques,
   type NomeDoIcone,
 } from '@nunos-lab/ui';
 import { useTextos } from '../textos';
@@ -119,6 +120,8 @@ export default function Conta() {
   const [folha, setFolha] = useState<
     'nome' | 'aniversario' | 'casa' | 'juntar' | 'apagar' | 'lingua' | 'sessoes' | null
   >(null);
+  // Dois toques seguidos em «Apagar a conta» só abrem a pergunta: não lhe respondem.
+  const ouve = useOuveToques(folha === 'apagar');
   const [texto, setTexto] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => definirTitulo(t.titulos.conta), [t]);
@@ -447,17 +450,19 @@ export default function Conta() {
         fechar={() => setFolha(null)}
         titulo={t.conta.apagarAConta}
         subtitulo={t.conta.apagarAviso}
+        ouve={ouve}
       >
         <View style={{ paddingHorizontal: MARGEM, paddingTop: 10, gap: 14 }}>
           <Botao
             nome={t.conta.apagarAConta}
             perigo
-            onPress={() =>
+            onPress={() => {
+              if (!ouve()) return;
               correr(
                 () => conta.apagar(),
                 () => router.replace('/cartao'),
-              )
-            }
+              );
+            }}
           />
           {erro && (
             <T v="legenda" style={{ color: '#E07A72' }}>
