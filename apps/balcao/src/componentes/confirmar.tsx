@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Botao, Folha, MARGEM } from '@nunos-lab/ui';
+import { Botao, Folha, MARGEM, useOuveToques } from '@nunos-lab/ui';
 import { useTextos } from '../textos';
 
 type Pergunta = {
@@ -19,6 +19,8 @@ export function useConfirmacao(): [(p: Pergunta) => Promise<boolean>, ReactNode]
   const t = useTextos();
   const [pergunta, setPergunta] = useState<Pergunta | null>(null);
   const responder = useRef<(sim: boolean) => void>(() => {});
+  // Dois toques seguidos em «Anular carimbo» só abrem a pergunta: não lhe respondem.
+  const ouve = useOuveToques(!!pergunta);
   const perguntar = useCallback(
     (p: Pergunta) =>
       new Promise<boolean>((r) => {
@@ -31,17 +33,21 @@ export function useConfirmacao(): [(p: Pergunta) => Promise<boolean>, ReactNode]
     setPergunta(null);
     responder.current(sim);
   };
+  const tocar = (sim: boolean) => {
+    if (ouve()) fechar(sim);
+  };
   const folha = (
     <Folha
       aberta={!!pergunta}
       fechar={() => fechar(false)}
       titulo={pergunta?.titulo ?? ''}
       subtitulo={pergunta?.detalhe}
+      ouve={ouve}
     >
       <View style={{ paddingHorizontal: MARGEM, paddingTop: 10 }}>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Botao nome={t.confirmar.cancelar} secundario largo onPress={() => fechar(false)} />
-          <Botao nome={pergunta?.accao ?? ''} largo onPress={() => fechar(true)} />
+          <Botao nome={t.confirmar.cancelar} secundario largo onPress={() => tocar(false)} />
+          <Botao nome={pergunta?.accao ?? ''} largo onPress={() => tocar(true)} />
         </View>
       </View>
     </Folha>
