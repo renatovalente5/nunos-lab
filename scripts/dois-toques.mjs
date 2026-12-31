@@ -114,6 +114,23 @@ export async function telemovel(browser, { raiz, base, ecra: [width, height], ap
 
   const saiuDaPagina = (timeout) =>
     p.waitForFunction(() => !window.__ensaio.folha(), null, { timeout });
+  /** Espera por uma coisa na página; se ela não aparecer, diz o que lá estava e onde caíram os toques. */
+  const ate = (f, arg) =>
+    p.waitForFunction(f, arg).catch(async (e) => {
+      const havia = await p
+        .evaluate(() => {
+          const toques = window.__ensaio.toques.slice(-4).map((t) => t.onde);
+          return `${document.body.innerText.slice(0, 300)}; os últimos toques: ${toques.join(', ')}`;
+        })
+        .catch(String);
+      throw new Error(`${e.message}\nEm ${p.url()} havia: ${havia.replace(/\s+/g, ' ')}`);
+    });
+  const tocar = ({ x, y }) => p.touchscreen.tap(x, y);
+  const limpar = () =>
+    p.evaluate(() => {
+      window.__ensaio.toques.length = 0;
+      window.__ensaio.abriuEm = 0;
+    });
   return {
     p,
     erros,
@@ -129,23 +146,40 @@ export async function telemovel(browser, { raiz, base, ecra: [width, height], ap
           },
         );
     },
-    /** Espera por uma coisa na página; se ela não aparecer, diz o que lá estava. */
-    ate: (f, arg) =>
-      p.waitForFunction(f, arg).catch(async (e) => {
-        const texto = await p.evaluate(() => document.body.innerText.slice(0, 300)).catch(String);
-        throw new Error(`${e.message}\nEm ${p.url()} lia-se: ${texto.replace(/\s+/g, ' ')}`);
-      }),
-    /** Espera que a API se cale: enquanto ela responde, o que está na página ainda muda de sítio. */
+    ate,
+    /**
+     * Espera que a API se cale e que os botões parem quietos: enquanto ela responde, e com a máquina ocupada
+     * ainda depois, o que está na página muda de sítio, e um toque medido antes cai ao lado.
+     */
     async sossegar() {
-      while (aMeio || performance.now() - ultima < 250) await p.waitForTimeout(30);
+      let antes;
+      let agora = null;
+      while (agora !== antes) {
+        while (aMeio || performance.now() - ultima < 250) await p.waitForTimeout(30);
+        antes = agora;
+        agora = await p.evaluate(() =>
+          [...document.querySelectorAll('[role=button],[role=link]')]
+            .map((b) => Object.values(b.getBoundingClientRect().toJSON()).map(Math.round))
+            .join(' '),
+        );
+        if (agora !== antes) await p.waitForTimeout(100);
+      }
     },
     ensaio: (f, ...args) => p.evaluate(([f, args]) => window.__ensaio[f](...args), [f, args]),
-    tocar: ({ x, y }) => p.touchscreen.tap(x, y),
-    limpar: () =>
-      p.evaluate(() => {
-        window.__ensaio.toques.length = 0;
-        window.__ensaio.abriuEm = 0;
-      }),
+    tocar,
+    limpar,
+    /** Abre a pergunta com um toque só, em `onde()`. Um toque que se perca não prova nada: dá-se outro. */
+    async abrir(onde) {
+      for (let vez = 0; vez < 5; vez += 1) {
+        await limpar();
+        await tocar(await onde());
+        const abriu = await p
+          .waitForFunction(() => window.__ensaio.abriuEm, null, { timeout: 2000 })
+          .catch(() => null);
+        if (abriu) return;
+      }
+      throw new Error(`a pergunta não se abriu com um toque, em ${p.url()}`);
+    },
     /** O toque número `n`: onde caiu e quanto tempo depois do anterior. Infinito, se algum se perdeu. */
     async segundo(n = 2) {
       await p
@@ -160,10 +194,7 @@ export async function telemovel(browser, { raiz, base, ecra: [width, height], ap
       }, n);
     },
     desdeQueAbriu: (ms) =>
-      p.waitForFunction(
-        (ms) => window.__ensaio.abriuEm && performance.now() - window.__ensaio.abriuEm >= ms,
-        ms,
-      ),
+      ate((ms) => window.__ensaio.abriuEm && performance.now() - window.__ensaio.abriuEm >= ms, ms),
     saiuDaPagina,
     /** Fecha a pergunta com o Escape, e espera que ela saia da página. */
     async fechar() {
@@ -222,7 +253,7 @@ export async function correr(app, provar) {
     try {
       await provar(browser, raiz, certo);
     } catch (e) {
-      certo(false, 'a corrida chegou ao fim', String(e?.stack ?? e).slice(0, 700));
+      certo(false, 'a corrida chegou ao fim', String(e?.stack ?? e).slice(0, 1200));
     }
     await browser.close();
     return { linhas, mal };

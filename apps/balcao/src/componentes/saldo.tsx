@@ -335,7 +335,8 @@ export function SaldoDaFicha({
         </View>
       )}
 
-      <Folha aberta={aberta} fechar={fechar} titulo={t.ficha.usarSaldo}>
+      {/* Por trás do «Concluir» está o «Carimbar na mesma»: o segundo de dois toques dava um carimbo. */}
+      <Folha aberta={aberta} fechar={fechar} titulo={t.ficha.usarSaldo} tapaAoFechar>
         <View style={{ paddingHorizontal: MARGEM, paddingTop: 12, alignItems: 'center' }}>
           {feito ? (
             <>

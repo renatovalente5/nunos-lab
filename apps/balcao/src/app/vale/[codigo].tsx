@@ -15,6 +15,7 @@ import {
   cor,
   raio,
   useLingua,
+  useOuveToques,
   useTextosDaUi,
 } from '@nunos-lab/ui';
 import { useTextos } from '../../textos';
@@ -35,6 +36,9 @@ export default function ValeDoParceiro() {
   const [erro, setErro] = useState<string | null>(null);
   const escala = useRef(new Animated.Value(0.6)).current;
   const chaves = useRef(new Map<number, string>());
+  // Com o código escrito, um «Validar» pode aparecer por baixo do dedo que carregou em «Abrir»: o segundo de
+  // dois toques seguidos validava uma vantagem que ninguém escolheu.
+  const ouve = useOuveToques(!!ficha);
   // O «Concluir» automático: limpa-se ao sair e ao desmontar, para não fechar o ecrã seguinte.
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(temporizador.current ?? undefined), []);
@@ -44,7 +48,7 @@ export default function ValeDoParceiro() {
     return router.canGoBack() ? router.back() : router.replace('/');
   };
   const usar = async (v: VantagemDoParceiro) => {
-    if (!ficha || estado === 'a-enviar') return;
+    if (!ficha || estado === 'a-enviar' || !ouve()) return;
     setEstado('a-enviar');
     setErro(null);
     if (!chaves.current.has(v.id)) chaves.current.set(v.id, chaveNova());

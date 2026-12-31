@@ -159,9 +159,8 @@ async function ensaiar(browser, raiz, [width, height]) {
   const cedo = {};
   const tarde = {};
   const abrir = async () => {
-    await limpar();
     pedidos = 0;
-    await tocar(await ensaio('pousar', 50, 0.5));
+    await t.abrir(() => ensaio('pousar', 50, 0.5));
   };
   for (const qual of RESPOSTAS) {
     for (let vez = 0; vez < 6 && cedo[qual] === undefined; vez += 1) {

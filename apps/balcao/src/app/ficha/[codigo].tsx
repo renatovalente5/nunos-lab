@@ -147,6 +147,13 @@ export default function Ficha() {
   // ouve toques, e o segundo de dois seguidos não dá outro carimbo.
   const naMesma = !!aviso || precisaConfirmar;
   const ouve = useOuveToques(naMesma);
+  // Aberta com um toque (o «Procurar», o código escrito), a ficha aparece com os botões por baixo do dedo que
+  // a abriu; e, feita uma entrega, a seguinte sobe para o sítio dela. O segundo de dois toques seguidos
+  // carimbava, ou entregava outro prémio (31 dez 2026): os botões que fazem logo também esperam. Com o cartão
+  // lido pela câmara ninguém tocou no ecrã, e até à primeira entrega respondem logo.
+  const [entregas, setEntregas] = useState(0);
+  const ouveAFicha = useOuveToques(ficha ? 1 + entregas : 0);
+  const cedo = () => (semLeitura || entregas > 0) && !ouveAFicha();
   // O cliente tem saldo para usar (com cêntimos também, desde 27 nov 2026), ou usou hoje (o «Anular» fica
   // à mão): depois de carimbar ou de entregar o prémio, a ficha não fecha sozinha por baixo da folha.
   const temSaldoParaUsar =
@@ -171,7 +178,7 @@ export default function Ficha() {
   };
 
   const dar = async (confirmar = false) => {
-    if (!ficha || !casa || estado === 'a-enviar') return;
+    if (!ficha || !casa || estado === 'a-enviar' || cedo()) return;
     setEstado('a-enviar');
     setErro(null);
     try {
@@ -222,7 +229,7 @@ export default function Ficha() {
 
   /** A prenda de anos: a API devolve a ficha já com «entregue às…», e o botão desaparece. */
   const entregar = async () => {
-    if (!ficha || !casa || estado === 'a-enviar') return;
+    if (!ficha || !casa || estado === 'a-enviar' || cedo()) return;
     setEstado('a-enviar');
     setErro(null);
     try {
@@ -239,12 +246,14 @@ export default function Ficha() {
         (e.codigo === 'sem_prenda' || e.codigo === 'prenda_entregue')
       )
         refetch();
+    } finally {
+      setEntregas((n) => n + 1);
     }
   };
 
   /** O prémio a meio: como a prenda, a API devolve a ficha já com «entregue às…», e o botão desaparece. */
   const entregarMeio = async (cartaoId: number) => {
-    if (!ficha || !casa || estado === 'a-enviar') return;
+    if (!ficha || !casa || estado === 'a-enviar' || cedo()) return;
     setEstado('a-enviar');
     setErro(null);
     try {
@@ -261,11 +270,13 @@ export default function Ficha() {
       setErro(mensagemDe(e));
       // Outro barbeiro entregou-o entretanto: a ficha fresca já o diz.
       if (e instanceof ErroDaBalcao && e.codigo === 'premio_a_meio_entregue') refetch();
+    } finally {
+      setEntregas((n) => n + 1);
     }
   };
 
   const usar = async (cartaoId: number) => {
-    if (!ficha || !casa || estado === 'a-enviar') return;
+    if (!ficha || !casa || estado === 'a-enviar' || cedo()) return;
     setEstado('a-enviar');
     setErro(null);
     try {

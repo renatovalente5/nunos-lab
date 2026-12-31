@@ -9,8 +9,12 @@
  * tem de ficar à vista. Depois um toque em cada resposta (cedo não conta, passados os 600 ms conta), e dois
  * toques em cada resposta: o segundo não pode carregar no que está por trás da folha.
  *
+ * E onde ninguém pergunta, mas o segundo toque também cai num botão que faz: na ficha e no vale abertos com
+ * um toque (o «Procurar», o código escrito), na entrega que sobe para o sítio da que se fez, e por trás do
+ * «Concluir» da folha do saldo.
+ *
  * Corre na versão web exportada, com o barbeiro e o cliente inventados e a API a fingir: nada sai para a
- * rede. Cerca de um minuto:
+ * rede. Um minuto a minuto e meio:
  *
  *   npm run exportar -w @nunos-lab/balcao
  *   node scripts/provar-dois-toques-balcao.mjs [chromium,webkit]
@@ -103,6 +107,62 @@ const ficha = (mais) => ({
   saldo: { valor: 0, usadoHoje: null },
   ...mais,
 });
+const premioAMeio = (cartaoId) => ({
+  cartaoId,
+  carimbos: 5,
+  recompensa: `Produto Ensaio ${cartaoId}`,
+});
+/** Com tudo por entregar: quatro botões que fazem logo. */
+const FICHA_CHEIA = ficha({
+  recompensas: [{ cartaoId: 1, recompensa: 'Corte' }],
+  prenda: 'Prenda Ensaio',
+  premiosAMeio: [premioAMeio(1)],
+});
+const PROCURADOS = Array.from({ length: 14 }, (_, id) => ({
+  id,
+  codigo: CODIGO,
+  nome: `Cliente Ensaio ${id}`,
+  email: null,
+  carimbos: 3,
+  objectivo: 10,
+  ultimo: null,
+}));
+const VALE = {
+  cliente: { id: 7, codigo: CODIGO, nome: 'Cliente', activo: true, diasDasVantagens: 60 },
+  vantagens: [1, 2].map((id) => ({
+    id,
+    destaque: '-10%',
+    titulo: `Vantagem Ensaio ${id}`,
+    detalhe: '',
+    limitePorCliente: 1,
+    periodoDoLimite: 'mes',
+    motivo: 'ok',
+    usadas: 0,
+  })),
+};
+const API_DO_PARCEIRO = {
+  'GET /eu': () => [
+    200,
+    {
+      ...EU,
+      pessoa: { ...EU.pessoa, papel: 'parceiro', parceiroId: 1 },
+      parceiro: { id: 1, nome: 'Parceiro Ensaio' },
+    },
+  ],
+  [`GET /ficha-parceiro/${CODIGO}`]: () => [200, VALE],
+  'POST /validar': () => [
+    200,
+    { vale: { id: 1, quando: agora, destaque: '-10%', titulo: 'Vantagem Ensaio' }, ficha: VALE },
+  ],
+};
+/** Os botões que fazem logo, sem perguntar, e o pedido que cada um manda. */
+const ACTOS = {
+  'Entregar a prenda': '/prenda',
+  'Entregar o prémio': '/usar-premio-a-meio',
+  'Entregar: corte': '/usar-recompensa',
+  Carimbar: '/carimbar',
+  Validar: '/validar',
+};
 const CARIMBADO = {
   carimboId: 40,
   cartao: { ...CARTAO, carimbos: 4 },
@@ -167,15 +227,13 @@ function naPagina() {
       for (const e of document.querySelectorAll('*'))
         if (/auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight;
     },
-    /** Quando se viu pela primeira vez cada um dos dois botões que carimbam. */
+    /** Quando se viu cada botão pela primeira vez. */
     vistos: {},
     haQuanto: (qual) => performance.now() - window.__ensaio.vistos[qual],
   };
   new MutationObserver(() => {
     const { vistos } = window.__ensaio;
-    for (const qual of ['Carimbar', 'Carimbar na mesma'])
-      if (!vistos[qual] && botoes(document).some((b) => nome(b) === qual))
-        vistos[qual] = performance.now();
+    for (const b of botoes(document)) vistos[nome(b)] ??= performance.now();
   }).observe(document, { childList: true, subtree: true, characterData: true });
 }
 
@@ -190,6 +248,7 @@ async function balcao(browser, raiz, ecra, api, atraso = ATRASO) {
     'POST /anular': () => [200, {}],
     'POST /anular-saldo': () => [200, {}],
     'POST /sair': () => [204],
+    'POST /usar-recompensa': () => [200, {}],
     ...api,
   };
   const pedidos = [];
@@ -205,7 +264,48 @@ async function balcao(browser, raiz, ecra, api, atraso = ATRASO) {
       return respostas[`${metodo} ${c}`]?.(corpo) ?? [404, { erro: 'nao_existe' }];
     },
   });
-  return { ...t, tirarPedidos: () => pedidos.splice(0).join(' e ') };
+  const { p } = t;
+  return {
+    ...t,
+    tirarPedidos: () => pedidos.splice(0).join(' e '),
+    /** Espera que passem `ms` desde que se viu o botão. */
+    passaram: (qual, ms) =>
+      t.ate(
+        ([qual, ms]) => window.__ensaio.vistos[qual] && window.__ensaio.haQuanto(qual) >= ms,
+        [qual, ms],
+      ),
+    /** O último toque: onde caiu, quanto tempo depois do anterior, e quanto depois de se ver o botão. */
+    ultimo: (qual) =>
+      p.evaluate((qual) => {
+        const { toques, vistos } = window.__ensaio;
+        const [um, dois] = [toques.at(-2), toques.at(-1)];
+        return { onde: dois?.onde, entre: dois?.ms - um?.ms, ms: dois?.ms - vistos[qual] };
+      }, qual),
+  };
+}
+
+const FOLHA_DO_SALDO = '[role=dialog][aria-label="Usar saldo"]';
+/** A folha do saldo com 1 € acabado de usar: o «Anular» e o «Concluir», e por trás o «Carimbar na mesma». */
+const API_DO_SALDO = {
+  [`GET /ficha/${CODIGO}`]: () => [
+    200,
+    ficha({ hoje: carimbadoHoje(), saldo: { valor: 300, usadoHoje: null } }),
+  ],
+  'POST /usar-saldo': () => [
+    200,
+    {
+      ...ficha({ hoje: carimbadoHoje(), saldo: { valor: 200, usadoHoje: USO } }),
+      usoFeito: { movimentoId: 9, valor: 100, quando: agora },
+    },
+  ],
+};
+async function usarUmEuro({ p, ate }) {
+  await ate(() => window.__ensaio.botao('Usar saldo'));
+  await p.getByRole('button', { name: 'Usar saldo', exact: true }).tap();
+  await p.waitForTimeout(600);
+  await p.getByRole('button', { name: 'Usar 1 €', exact: true }).tap();
+  await p.getByRole('button', { name: 'Concluir', exact: true }).waitFor();
+  await p.waitForTimeout(500);
 }
 
 /**
@@ -261,27 +361,8 @@ const PERGUNTAS = [
   {
     nome: '«Anular» do saldo usado, na folha do saldo',
     caminho: `/ficha/${CODIGO}?lida=1`,
-    api: {
-      [`GET /ficha/${CODIGO}`]: () => [
-        200,
-        ficha({ hoje: carimbadoHoje(), saldo: { valor: 300, usadoHoje: null } }),
-      ],
-      'POST /usar-saldo': () => [
-        200,
-        {
-          ...ficha({ hoje: carimbadoHoje(), saldo: { valor: 200, usadoHoje: USO } }),
-          usoFeito: { movimentoId: 9, valor: 100, quando: agora },
-        },
-      ],
-    },
-    async antes({ p, ate }) {
-      await ate(() => window.__ensaio.botao('Usar saldo'));
-      await p.getByRole('button', { name: 'Usar saldo', exact: true }).tap();
-      await p.waitForTimeout(600);
-      await p.getByRole('button', { name: 'Usar 1 €', exact: true }).tap();
-      await p.getByRole('button', { name: 'Concluir', exact: true }).waitFor();
-      await p.waitForTimeout(500);
-    },
+    api: API_DO_SALDO,
+    antes: usarUmEuro,
     abre: 'Anular',
     faz: 'Anular',
     pedido: '/anular-saldo',
@@ -310,10 +391,7 @@ async function perguntar(browser, raiz, { q, ecra, umToque }) {
     if (feito) await preparar();
     return feito;
   };
-  const abrir = async (x = 0.5, y = 0.5) => {
-    await limpar();
-    await tocar(await ensaio('noBotao', q.abre, x, y));
-  };
+  const abrir = () => t.abrir(() => ensaio('noBotao', q.abre));
   /** Repete até os toques saírem seguidos: com a máquina ocupada atrasam-se, e aí não provam nada. */
   const seguidos = async (nome, f) => {
     for (let vez = 0; vez < 6; vez += 1) {
@@ -423,7 +501,7 @@ async function segundaPergunta(browser, raiz, ecra, atraso) {
     await t.ate(() => window.__ensaio.botao('Anular carimbo'));
     await t.sossegar();
     tirarPedidos();
-    await tocar(await ensaio('noBotao', 'Anular carimbo'));
+    await t.abrir(() => ensaio('noBotao', 'Anular carimbo'));
     await desdeQueAbriu(TARDE);
     const ponto = await ensaio('naResposta', 'Anular');
     await limpar();
@@ -465,23 +543,12 @@ async function naMesma(browser, raiz, ecra) {
         ? [200, CARIMBADO]
         : [409, { erro: 'limite_do_dia', ultimo: carimbadoHoje(true).ultimo }],
   });
-  const { p, erros, ensaio, tocar, tirarPedidos } = t;
+  const { p, erros, ensaio, tocar, passaram, ultimo, tirarPedidos } = t;
   const abrir = async (qual) => {
     await t.ir(`/ficha/${CODIGO}?lida=1`);
     await t.ate((qual) => window.__ensaio.botao(qual), qual);
     tirarPedidos();
   };
-  const passaram = (qual, ms) =>
-    p.waitForFunction(
-      ([qual, ms]) => window.__ensaio.vistos[qual] && window.__ensaio.haQuanto(qual) >= ms,
-      [qual, ms],
-    );
-  /** O último toque, contado de quando se viu o botão. */
-  const ultimo = (qual) =>
-    p.evaluate((qual) => {
-      const { toques, vistos } = window.__ensaio;
-      return { onde: toques.at(-1)?.onde, ms: toques.at(-1)?.ms - vistos[qual] };
-    }, qual);
   const NA_MESMA = 'Carimbar na mesma';
 
   // 1. Dois toques em «Carimbar»: o primeiro é recusado, e o segundo não responde ao aviso.
@@ -543,21 +610,238 @@ async function naMesma(browser, raiz, ecra) {
   return { ecra: ecra.join('×'), pares, lido, logo, depois, semPergunta, erros };
 }
 
+/**
+ * A ficha aberta com um toque, numa linha do «Procurar» ou no «Abrir» do código escrito, e o vale do parceiro:
+ * os botões deles aparecem por baixo do dedo que os abriu. O segundo toque dá-se mal se vê o botão, e um pouco
+ * depois. A primeira ficha vem da API; as seguintes já estão guardadas, e aparecem logo.
+ */
+async function aoAbrir(browser, raiz, { ecra, parceiro }) {
+  const t = await balcao(
+    browser,
+    raiz,
+    ecra,
+    parceiro
+      ? API_DO_PARCEIRO
+      : {
+          'GET /clientes': () => [200, PROCURADOS],
+          [`GET /ficha/${CODIGO}`]: () => [200, FICHA_CHEIA],
+          'POST /prenda': () => [200, FICHA_CHEIA],
+          'POST /usar-premio-a-meio': () => [200, FICHA_CHEIA],
+        },
+  );
+  const { p, erros, ensaio, tocar, limpar, passaram, ultimo, tirarPedidos } = t;
+
+  const casos = [];
+  if (!parceiro) {
+    await t.ir(`/ficha/${CODIGO}`);
+    await t.ate(() => window.__ensaio.botao('Carimbar'));
+    await t.sossegar();
+    const altos = await p.evaluate(
+      (actos) =>
+        actos.filter((a) => window.__ensaio.botao(a)).map((a) => [a, window.__ensaio.noBotao(a)]),
+      Object.keys(ACTOS),
+    );
+    let naLista = false;
+    for (const [acto, ponto] of altos)
+      casos.push({
+        como: 'Procurar',
+        acto,
+        async chegar() {
+          if (naLista) await tocar(await ensaio('noBotao', 'Fechar'));
+          else {
+            await t.ir('/clientes');
+            await p.locator('input').fill('ensaio');
+          }
+          naLista = true;
+          await t.ate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role=link]'), ponto);
+          return ponto;
+        },
+      });
+  }
+  casos.push({
+    como: 'código escrito',
+    acto: parceiro ? 'Validar' : 'Carimbar',
+    async chegar() {
+      await t.ir('/ler');
+      await p.locator('input').fill(CODIGO);
+      await t.ate(() => window.__ensaio.botao('Abrir'));
+      await t.sossegar();
+      return ensaio('noBotao', 'Abrir');
+    },
+  });
+
+  const pares = [];
+  const tarde = [];
+  for (const { como, acto, chegar } of casos) {
+    /** Um toque que abre, e outro no mesmo ponto `espera` ms depois de se ver o botão. */
+    const abrirETocar = async (espera) => {
+      const ponto = await chegar();
+      tirarPedidos();
+      await limpar();
+      await p.evaluate(() => (window.__ensaio.vistos = {}));
+      await tocar(ponto);
+      await passaram(acto, espera);
+      await tocar(ponto);
+      await p.waitForTimeout(150);
+      return { ...(await ultimo(acto)), feito: tirarPedidos() };
+    };
+    for (const espera of [0, 250]) {
+      let par;
+      for (let vez = 0; vez < 6 && !par; vez += 1) {
+        const r = await abrirETocar(encurtar(espera, vez));
+        if (r.ms <= CEDO && r.onde === `página › ${acto}`) par = { ...r, como, acto };
+      }
+      if (par) pares.push(par);
+      else erros.push(`${como}, ${acto}: o segundo toque não caiu no botão`);
+    }
+    // Com tempo de ver o que se abriu, cada botão responde.
+    const { feito } = await abrirETocar(TARDE);
+    if (feito !== ACTOS[acto]) tarde.push(`${como}, ${acto}: saiu ${feito || 'nada'}`);
+  }
+  await t.acabar();
+  return { ecra: ecra.join('×'), pares, tarde, erros };
+}
+
+/**
+ * Feita uma entrega, a ficha encolhe e a seguinte sobe para o sítio dela: da prenda de anos para o prémio a
+ * meio, e de um prémio a meio para o do outro cartão. Também quando a API a recusa, por outra pessoa já a ter
+ * feito, e a ficha se lê de novo. O segundo toque dá-se já com a ficha mudada, e não pode entregar as duas. O
+ * cartão foi lido pela câmara: aí a ficha responde logo, mas só até à primeira entrega.
+ */
+async function aoEntregar(browser, raiz, ecra) {
+  const PREMIO = 'Entregar o prémio';
+  let prenda;
+  let premios;
+  let recusada;
+  const actual = () => [
+    200,
+    ficha({
+      prenda: prenda ? 'Prenda Ensaio' : null,
+      prendaEntregue: prenda ? null : { quando: agora, pessoa: 'Rita Ensaio' },
+      premiosAMeio: premios.map(premioAMeio),
+    }),
+  ];
+  const t = await balcao(browser, raiz, ecra, {
+    [`GET /ficha/${CODIGO}`]: actual,
+    'POST /prenda': () => {
+      prenda = false;
+      return recusada ? [409, { erro: 'prenda_entregue' }] : actual();
+    },
+    'POST /usar-premio-a-meio': () => (premios.shift(), actual()),
+  });
+  const { p, erros, ensaio, tocar, limpar, ultimo, tirarPedidos } = t;
+  /** Entrega a primeira, espera que a ficha mude, e `espera` ms depois toca outra vez no mesmo ponto. */
+  const entregar = async (caso, espera) => {
+    [prenda, premios, recusada] = [caso.prenda, [...caso.premios], caso.recusada];
+    await t.ir(`/ficha/${CODIGO}?lida=1`);
+    await t.ate((abre) => window.__ensaio.botao(abre), caso.primeira);
+    await t.sossegar();
+    tirarPedidos();
+    const ponto = await ensaio('noBotao', caso.primeira, 0.5, 0.95);
+    await limpar();
+    await tocar(ponto);
+    await t.ate((texto) => document.body.innerText.includes(texto), caso.muda);
+    await p.waitForTimeout(espera);
+    await tocar(ponto);
+    await p.waitForTimeout(150);
+    return { ...(await ultimo(PREMIO)), feito: tirarPedidos() };
+  };
+  const PRENDA = {
+    como: 'Entregar a prenda',
+    primeira: 'Entregar a prenda',
+    muda: 'Prenda de anos entregue',
+    prenda: true,
+    premios: [1],
+    pedido: '/prenda',
+  };
+  const CASOS = [
+    PRENDA,
+    { ...PRENDA, como: 'Entregar a prenda, já entregue por outra pessoa', recusada: true },
+    {
+      como: PREMIO,
+      primeira: PREMIO,
+      muda: 'produto Ensaio 2',
+      prenda: false,
+      premios: [1, 2],
+      pedido: '/usar-premio-a-meio',
+    },
+  ];
+  const pares = [];
+  const tarde = [];
+  for (const caso of CASOS) {
+    for (const espera of [0, 200]) {
+      let par;
+      for (let vez = 0; vez < 6 && !par; vez += 1) {
+        const r = await entregar(caso, encurtar(espera, vez));
+        if (r.entre <= CEDO && r.onde === `página › ${PREMIO}`)
+          par = { ...r, como: caso.como, feito: r.feito === caso.pedido ? '' : r.feito };
+      }
+      if (par) pares.push(par);
+      else erros.push(`${caso.como}: o segundo toque não caiu no «${PREMIO}»`);
+    }
+    const { feito } = await entregar(caso, TARDE);
+    if (feito !== `${caso.pedido} e /usar-premio-a-meio`)
+      tarde.push(`${caso.como}: saiu ${feito || 'nada'}`);
+  }
+  await t.acabar();
+  return { ecra: ecra.join('×'), pares, tarde, erros };
+}
+
+/**
+ * «Concluir», na folha do saldo: ela não pergunta nada, mas por trás está o «Carimbar na mesma». O segundo
+ * toque não lhe chega, e passados os 600 ms a página volta a responder.
+ */
+async function aoConcluir(browser, raiz, ecra) {
+  const t = await balcao(browser, raiz, ecra, API_DO_SALDO);
+  const { p, erros, ensaio, tocar, limpar, ultimo, tirarPedidos } = t;
+  let naFicha = false;
+  /** Dois toques no «Concluir», o segundo `espera` ms depois do primeiro; sem ela, só saída a folha. */
+  const concluir = async (x, espera) => {
+    if (!naFicha) await t.ir(`/ficha/${CODIGO}?lida=1`);
+    await usarUmEuro(t);
+    tirarPedidos();
+    const ponto = await ensaio('noBotao', 'Concluir', x);
+    await limpar();
+    await tocar(ponto);
+    if (espera === undefined)
+      await p.waitForSelector(FOLHA_DO_SALDO, { state: 'detached', timeout: 3000 }).catch(() => {});
+    else await p.waitForTimeout(espera);
+    await tocar(ponto);
+    await p.waitForTimeout(150);
+    const feito = tirarPedidos();
+    naFicha = !feito;
+    return { ...(await ultimo('Concluir')), feito };
+  };
+  const pares = [];
+  for (const x of [0.2, 0.8])
+    for (const espera of [200, 330, 430]) {
+      let par;
+      for (let vez = 0; vez < 6 && !par; vez += 1) {
+        const r = await concluir(x, encurtar(espera, vez));
+        if (r.entre <= CEDO) par = r;
+      }
+      if (par) pares.push(par);
+      else erros.push(`«Concluir», ${espera} ms: os toques não saíram seguidos`);
+    }
+  const { feito } = await concluir(0.5);
+  await t.acabar();
+  return { ecra: ecra.join('×'), pares, depois: feito, erros };
+}
+
 /** A folha do saldo não pergunta nada: continua a fechar logo. */
 async function outraFolha(browser, raiz, ecra) {
   const t = await balcao(browser, raiz, ecra, {
     [`GET /ficha/${CODIGO}`]: () => [200, ficha({ saldo: { valor: 300, usadoHoje: null } })],
   });
   const { p } = t;
-  const saldo = '[role=dialog][aria-label="Usar saldo"]';
   await t.ir(`/ficha/${CODIGO}?lida=1`);
   await p.getByRole('button', { name: 'Usar saldo', exact: true }).tap();
-  await p.waitForSelector(saldo, { state: 'attached' });
+  await p.waitForSelector(FOLHA_DO_SALDO, { state: 'attached' });
   await t.tocar({ x: ecra[0] / 2, y: 30 });
   const fechou = await p.evaluate((q) => {
     const f = document.querySelector(q);
     return !f || getComputedStyle(f.parentElement).pointerEvents === 'none';
-  }, saldo);
+  }, FOLHA_DO_SALDO);
   await t.acabar();
   return { fechou, erros: t.erros };
 }
@@ -572,10 +856,20 @@ await correr('balcao', async (browser, raiz, certo) => {
     ...trabalhos.map((trabalho) => () => perguntar(browser, raiz, trabalho)),
     ...ECRAS.map((ecra) => () => naMesma(browser, raiz, ecra)),
     ...DEMORAS.map((atraso) => () => segundaPergunta(browser, raiz, meio, atraso)),
+    ...ECRAS.map((ecra) => () => aoAbrir(browser, raiz, { ecra })),
+    // Só no ecrã mais baixo é que um «Validar» fica no sítio do «Abrir».
+    () => aoAbrir(browser, raiz, { ecra: ECRAS[0], parceiro: true }),
+    // No mais alto a prenda sai numa linha só, e o prémio sobe até ao botão dela.
+    () => aoEntregar(browser, raiz, ECRAS[2]),
+    () => aoConcluir(browser, raiz, meio),
     () => outraFolha(browser, raiz, meio),
   ]);
   const erros = feitos.flatMap((f) => f.erros);
   const outra = feitos.pop();
+  const concluido = feitos.pop();
+  const entregue = feitos.pop();
+  const vale = feitos.pop();
+  const abertas = feitos.splice(-ECRAS.length);
   const segundas = feitos.splice(-DEMORAS.length);
   const naMesmaEm = feitos.splice(-ECRAS.length);
 
@@ -685,6 +979,40 @@ await correr('balcao', async (browser, raiz, certo) => {
     !em('semPergunta', '/carimbar'),
     'sem nada a perguntar, o «Carimbar» responde logo, como dantes',
     em('semPergunta', '/carimbar'),
+  );
+
+  for (const [nome, ensaios] of [
+    ['a ficha aberta do «Procurar» ou com o código escrito: o segundo toque não faz nada', abertas],
+    ['o vale aberto com o código escrito: o segundo toque não valida nada', [vale]],
+    ['feita uma entrega, o segundo toque não faz a que sobe para o sítio dela', [entregue]],
+  ]) {
+    const pares = ensaios.flatMap((e) => e.pares);
+    const fez = linhas(
+      ensaios.map((e) =>
+        e.pares
+          .filter((x) => x.feito)
+          .map((x) => `${e.ecra}, ${x.como}: saiu ${x.feito}, a ${Math.round(x.entre)} ms`),
+      ),
+    );
+    certo(!fez, `${nome} (${tempos(pares, 'entre')}; caiu ${conta(pares)})`, fez);
+    const calados = linhas(ensaios.map((e) => e.tarde.map((x) => `${e.ecra}, ${x}`)));
+    certo(!calados, '   e passados os 600 ms cada botão responde', calados);
+  }
+
+  const porTras = linhas([
+    concluido.pares
+      .filter((x) => x.feito)
+      .map((x) => `${concluido.ecra}: saiu ${x.feito}, a ${Math.round(x.entre)} ms`),
+  ]);
+  certo(
+    !porTras,
+    `«Concluir», na folha do saldo: dois toques não carregam no que está por trás (${tempos(concluido.pares, 'entre')}; o segundo caiu ${conta(concluido.pares)})`,
+    porTras,
+  );
+  certo(
+    concluido.depois === '/carimbar na mesma',
+    '   e passados os 600 ms a página volta a responder',
+    `saiu ${concluido.depois || 'nada'}`,
   );
   certo(
     outra.fechou,

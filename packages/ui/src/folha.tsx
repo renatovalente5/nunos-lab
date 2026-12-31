@@ -32,11 +32,12 @@ const MS_SEM_OUVIR = 600;
  *
  * A folha sobe do fundo, e o botão que confirma pára por baixo do dedo que a abriu: dois toques
  * seguidos em «Apagar a conta» apagavam-na sem ninguém ler a pergunta (30 dez 2026). Dá-se à
- * `Folha` em `ouve`, para o fechar e o véu, e confere-se nos botões que respondem. Serve também a
- * um botão da página que passe a perguntar (o «Carimbar na mesma» do balcão). À vista nada muda,
+ * `Folha` em `ouve`, para o fechar e o véu, e confere-se nos botões que respondem. Serve também aos
+ * botões que a página acabou de pôr onde se tocou (no balcão, o «Carimbar na mesma» e os da ficha
+ * aberta com um toque): com um número, recomeça a contar de cada vez que ele muda. À vista nada muda,
  * e o Escape e o «voltar» do Android fecham sempre.
  */
-export function useOuveToques(aberta: boolean): () => boolean {
+export function useOuveToques(aberta: boolean | number): () => boolean {
   // Fechada não ouve nada: a folha desce com os botões do último desenho, que ainda a dão por aberta.
   const abriuEm = useRef(Infinity);
   useLayoutEffect(() => {
@@ -60,17 +61,20 @@ export function Folha({
   titulo,
   subtitulo,
   ouve,
+  tapaAoFechar = !!ouve,
   children,
 }: {
   aberta: boolean;
   fechar: () => void;
   titulo: string;
   subtitulo?: string;
-  /**
-   * Só na que pergunta: enquanto der `false`, o fechar e o véu não respondem (`useOuveToques`). E,
-   * respondida, a folha tapa a página mais um instante, já sem se ver.
-   */
+  /** Só na que pergunta: enquanto der `false`, o fechar e o véu não respondem (`useOuveToques`). */
   ouve?: () => boolean;
+  /**
+   * Fechada, fica à frente da página mais um instante, já sem se ver, para o segundo toque num botão
+   * dela não carregar no que está por trás. A que pergunta fá-lo sempre.
+   */
+  tapaAoFechar?: boolean;
   children: ReactNode;
 }) {
   const t = useTextosDaUi();
@@ -97,7 +101,6 @@ export function Folha({
     setUltima({ titulo, subtitulo, children });
   }
   const mostrada = aberta ? { titulo, subtitulo, children } : ultima;
-  const pergunta = !!ouve;
   const fecharAoToque = () => {
     if (!ouve || ouve()) fechar();
   };
@@ -122,16 +125,16 @@ export function Folha({
       easing: CURVA,
       useNativeDriver: NATIVO,
     });
-    // A que pergunta só sai da página passados os mesmos 600 ms: o segundo toque num «Cancelar»
+    // A que tapa só sai da página passados os mesmos 600 ms: o segundo toque num «Cancelar»
     // carregava no que estava por trás (no balcão, dava um carimbo; 31 dez 2026).
-    const descer = pergunta
+    const descer = tapaAoFechar
       ? Animated.sequence([descida, Animated.delay(MS_SEM_OUVIR - MS_A_FECHAR)])
       : descida;
     descer.start(({ finished }) => {
       if (finished) setAFechar(false);
     });
     return () => descer.stop();
-  }, [aberta, aFechar, altura, progresso, pergunta]);
+  }, [aberta, aFechar, altura, progresso, tapaAoFechar]);
 
   const deslocamento = useMemo(
     () =>
