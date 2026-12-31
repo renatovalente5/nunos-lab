@@ -40,6 +40,7 @@ import {
   T,
   cor,
   useLingua,
+  useOuveToques,
   useTextosDaUi,
   vibrar,
 } from '@nunos-lab/ui';
@@ -142,6 +143,10 @@ export default function Ficha() {
   // O prémio entregue hoje: o corte grátis não leva carimbo, e carimbar pede confirmação.
   const entregueHoje = ficha?.hoje.entregue ?? null;
   const precisaConfirmar = jaHoje || !!entregueHoje;
+  // O «Carimbar na mesma» pergunta no sítio onde se carrega para carimbar: acabado de aparecer, ainda não
+  // ouve toques, e o segundo de dois seguidos não dá outro carimbo.
+  const naMesma = !!aviso || precisaConfirmar;
+  const ouve = useOuveToques(naMesma);
   // O cliente tem saldo para usar (com cêntimos também, desde 27 nov 2026), ou usou hoje (o «Anular» fica
   // à mão): depois de carimbar ou de entregar o prémio, a ficha não fecha sozinha por baixo da folha.
   const temSaldoParaUsar =
@@ -903,7 +908,9 @@ export default function Ficha() {
                     </Pressable>
                   )}
                   <Pressable
-                    onPress={() => dar(!!aviso || precisaConfirmar)}
+                    onPress={() => {
+                      if (!naMesma || ouve()) dar(naMesma);
+                    }}
                     role="button"
                     aria-disabled={estado === 'a-enviar'}
                     style={({ pressed }) => ({

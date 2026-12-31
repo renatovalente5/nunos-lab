@@ -19,7 +19,7 @@ apps/api/          o Worker (Hono): /api/app, imagens, contagens, /api/bo/*
 packages/dominio/  as regras escritas uma vez (datas de Lisboa, estados, limites, tipos)
 base/migracoes/    o esquema do D1; base/exemplos.sql, os dados da demonstração
 marca/originais/   os logótipos oficiais, tirados de nunoslab.com
-scripts/           acesso.mjs (dar acesso pelo email), provar-api.mjs, provar-dois-toques.mjs, publicar.mjs
+scripts/           acesso.mjs (dar acesso pelo email), provar-api.mjs, provar-dois-toques.mjs e -balcao.mjs, publicar.mjs
 ```
 
 ## Comandos
@@ -31,6 +31,7 @@ npm run dev -w @nunos-lab/backoffice           # backoffice em http://localhost:
 npm run web -w @nunos-lab/cliente              # app em http://localhost:8872
 node scripts/provar-api.mjs                    # a prova da API, contra o servidor local
 node scripts/provar-dois-toques.mjs            # dois toques em «Apagar a conta» não a apagam (exportar antes a app)
+node scripts/provar-dois-toques-balcao.mjs     # dois toques no balcão não anulam nem carimbam (exportar antes o balcão)
 node scripts/acesso.mjs --nome "Nome" --email nome@gmail.com --remoto # dar acesso ao backoffice (produção)
 npm run publicar -w @nunos-lab/api             # publicar a API
 node scripts/publicar.mjs                      # publicar a app e o backoffice
